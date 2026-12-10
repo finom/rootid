@@ -83,7 +83,7 @@ rootid({ prime: 1019n, root: 2n });
 
 Uncrackable while the prime and the root are private and nobody holds a run of IDs made one after another.
 
-With about six such IDs the two numbers can be worked out ([the test](test/limits.test.ts)). The worst case: he sees what plain `invoice/1041` links show anyway, the count.
+With about six such IDs the two numbers can be worked out. Even then the attacker learns only the count, which plain `invoice/1041` links show anyway.
 
 Not for passwords or tokens.
 
