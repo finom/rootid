@@ -91,13 +91,11 @@ rootid({ prime: 1019n, root: 2n }); // bigints
 
 ## How secret it is
 
-rootid is uncrackable while two things hold: the prime and the root are private, and the attacker does not know the sequence, meaning which inputs stand behind the outputs he sees. Then nobody can tell the input from an output, at any size. An output fits countless combinations of prime, root and input, and there is nothing to check a guess against.
+Uncrackable while the prime and the root are private and nobody holds a run of IDs made one after another.
 
-Getting past it takes a lot. Someone needs about six IDs made one after another, has to know they are neighbours, and has to know the method. Only then can he compute the two numbers and read the counters. With gaps between the IDs the trick does not work. [test/limits.test.ts](test/limits.test.ts) runs both cases.
+With about six such IDs the two numbers can be worked out ([the test](test/limits.test.ts)). The worst case: he sees what plain `invoice/1041` links show anyway, the count.
 
-And the worst case is mild. He ends up seeing what plain `invoice/1041` links show to everyone: the count and the next link. Every ID stays unique and every link keeps working.
-
-So rootid fits invoices, product pages, client records and anything else where the count is nobody's business. An ID is a name, never a key: who may open the page is still for your access rules to decide. For passwords and tokens, use random bytes.
+Not for passwords or tokens.
 
 ## Break it yourself
 
