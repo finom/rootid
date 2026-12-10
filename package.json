@@ -1,6 +1,6 @@
 {
   "name": "rootid",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "A number in, a pseudo-random number out, never the same one twice. Short random-looking IDs from a counter.",
   "type": "module",
   "main": "./dist/index.js",
