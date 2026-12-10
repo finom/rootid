@@ -29,7 +29,7 @@ ids.encode(1043); // 'a1vu'  ->  invoice/a1vu
 ids.capacity; // 16121781n: room for every invoice the business will ever issue
 ```
 
-Invoices are issued one after another, and their IDs land all over the range:
+The IDs land all over the range:
 
 ![The first 600 invoice numbers of the business and their IDs, scattered over the whole range](images/scatter.svg)
 
