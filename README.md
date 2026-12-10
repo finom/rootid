@@ -85,7 +85,7 @@ Uncrackable while the prime and the root are private and nobody holds a run of I
 
 With about six such IDs the two numbers can be worked out. Even then the attacker learns only the count, which plain `invoice/1041` links show anyway.
 
-Not for passwords or tokens.
+Not recommended for passwords or tokens.
 
 ## Break it yourself
 
