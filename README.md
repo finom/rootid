@@ -10,7 +10,7 @@ ids.encode(2); // 'TG1KuI'
 ids.encode(3); // 'JyWP58'
 ```
 
-Use it when you want IDs that are short, unique and do not show the counter behind them. Store the ID next to the row.
+For IDs that are short, unique and do not show the counter behind them.
 
 ## A real case
 
@@ -44,16 +44,10 @@ npm install rootid
 Make the two numbers once. Store them and keep them secret.
 
 ```ts
-import { createConfig } from 'rootid';
+import { createConfig, rootid } from 'rootid';
 
-console.log(createConfig({ length: 6 }));
+createConfig({ length: 6 });
 // { prime: '67484402039', root: '63782339382' }
-```
-
-Then convert counters:
-
-```ts
-import { rootid } from 'rootid';
 
 const ids = rootid({ prime: '67484402039', root: '63782339382' });
 
@@ -61,13 +55,11 @@ ids.encode(1000000); // 'O2W6wg'
 ids.convert(1000000); // 15944363040n, the same output as a number
 ```
 
-The same numbers and the same counter always give the same output.
-
-The two numbers can be strings or bigints. Strings fit environment variables and JSON:
+The two numbers can be strings (environment variables, JSON) or bigints:
 
 ```ts
-rootid({ prime: process.env.ROOTID_PRIME, root: process.env.ROOTID_ROOT }); // strings
-rootid({ prime: 1019n, root: 2n }); // bigints
+rootid({ prime: process.env.ROOTID_PRIME, root: process.env.ROOTID_ROOT });
+rootid({ prime: 1019n, root: 2n });
 ```
 
 ## Compared with a UUID
@@ -79,15 +71,13 @@ rootid({ prime: 1019n, root: 2n }); // bigints
 | Needs          | nothing                        | a counter and the two stored numbers         |
 | Can be guessed | no                             | no, while the two numbers stay secret        |
 
-| Length | IDs you get, at least     |
-| ------ | ------------------------- |
-| 4      | 14 million                |
-| 6      | 60 billion                |
-| 8      | 246 trillion              |
-| 11     | 64 billion billion        |
-| 21     | more than there are UUIDs |
-
-`length` counts characters of the default alphabet: `A-Z`, `a-z`, `0-9`, `-`, `_`.
+| Length | IDs you get, at least            |
+| ------ | -------------------------------- |
+| 4      | 14 million                       |
+| 6      | 60 billion                       |
+| 8      | 246 trillion                     |
+| 11     | 64 billion billion               |
+| 21     | more than there are random UUIDs |
 
 ## How secret it is
 
@@ -107,29 +97,20 @@ ids.estimate();
 // { method: 'search', seconds: 0.035, text: 'under a second' }
 ```
 
-`crack` plays the attacker who already has your two numbers. It tries the counters 0, 1, 2... up to a million, then runs a real search (Pollard's rho). It stops after `maxSeconds`, 10 by default, and then returns `counter: null`.
+`crack` plays an attacker who has your two numbers: it tries the counters 0, 1, 2..., then runs a real search, and gives up after `maxSeconds` (10 by default). `estimate` says how long the search would take. At 6 characters that is 0.03 seconds. At `bits: 2048` it is 150,000 lives of the universe.
 
-`estimate` says how long the search takes for a counter anywhere in the range:
-
-| Size                          | Search time                   |
-| ----------------------------- | ----------------------------- |
-| `length: 6`                   | 0.03 seconds                  |
-| `length: 8`                   | 2 seconds                     |
-| `length: 11`                  | about an hour                 |
-| `bits: 2048` (342 characters) | 150,000 lives of the universe |
-
-The first two rows are measured on one core of an Apple M4 Pro. The others are rough: the last one is scaled from the largest prime ever broken this way, 240 digits in about 3,200 core-years (2019).
-
-## Sizes above a short ID
-
-`createConfig({ bits: 2048 })` sets the size of the prime directly, up to 8192 bits. For 2048, 3072 and 4096 bits it takes the standard primes of [RFC 3526](https://www.rfc-editor.org/rfc/rfc3526), because finding a prime that large takes minutes to hours. The root is still random.
-
-## Your own numbers
-
-`rootid()` takes any pair, including one you worked out yourself. It checks the pair first and throws a `TypeError` that says what is wrong:
+## More
 
 ```ts
-rootid({ prime: '1019', root: '2' }); // fine: 1019 = 2 × 509 + 1, and 2 is a primitive root
+createConfig({ bits: 2048 }); // any size up to 8192 bits
+createConfig({ length: 6, alphabet: BASE62 }); // letters and digits only
+createConfig({ length: 9, alphabet: '0123456789' }); // or your own characters
+```
+
+Your own numbers work too. `rootid()` checks every pair and says what is wrong:
+
+```ts
+rootid({ prime: '1019', root: '2' }); // fine
 
 rootid({ prime: '1021', root: '10' });
 // the prime must be a strong prime: p and (p - 1) / 2 are both prime
@@ -138,30 +119,17 @@ rootid({ prime: '1019', root: '3' });
 // the root is not a primitive root of the prime, so outputs would repeat
 ```
 
-A pair that passes does not produce repeats.
-
-## Other alphabets
-
-```ts
-import { BASE62, createConfig } from 'rootid';
-
-createConfig({ length: 6, alphabet: BASE62 }); // letters and digits only
-createConfig({ length: 9, alphabet: '0123456789' }); // or any characters of your own
-```
-
-The alphabet is stored in the config next to the two numbers.
-
 ## API
 
 - `createConfig({ length = 6, bits, alphabet })` returns `{ prime, root }`, plus `alphabet` when it is not the default.
 - `rootid({ prime, root, alphabet })` returns:
-  - `convert(counter)`: the output as a bigint, from 2 to `prime - 1`.
+  - `convert(counter)`: the output as a bigint.
   - `encode(counter)`: the same output as text, always `length` characters.
   - `crack(output, { maxSeconds = 10 })`: `{ counter, method, steps, seconds }`.
   - `estimate()`: `{ method, seconds, text }`.
   - `length`, `capacity`, `bits`, `alphabet`, `prime`, `root`.
 
-A counter is a whole number from `0` to `capacity - 1`, as a number or a bigint. One conversion takes about 2 microseconds at 6 characters.
+A counter is a whole number from `0` to `capacity - 1`, as a number or a bigint.
 
 ## How it works
 
@@ -169,13 +137,9 @@ The output of counter $n$ is
 
 $$g^{n+1} \bmod p$$
 
-where $p$ is a prime and $g$ is a primitive root of $p$: a number whose powers go through every value from 1 to $p - 1$ once before they repeat. That is why two counters never share an output.
+where $p$ is a prime and $g$ is a primitive root of $p$: a number whose powers go through every value from 1 to $p - 1$ once before they repeat. So two counters never share an output.
 
-Finding a primitive root is the hard part. No formula gives one, and testing a candidate needs the prime factors of $p - 1$. rootid uses only strong primes, where $p = 2q + 1$ and $q$ is a prime too. The factors of $p - 1$ are then 2 and $q$, and the test is one line:
-
-$$g^{q} \bmod p = p - 1$$
-
-Strong primes also make the way back as hard as it can be. My [thesis](https://github.com/finom/discrete-log-thesis) shows what happens with the other kind.
+rootid uses only strong primes, $p = 2q + 1$ with $q$ prime. They make the way back as hard as it can be. My [thesis](https://github.com/finom/discrete-log-thesis) shows what happens with the other kind.
 
 ## License
 
