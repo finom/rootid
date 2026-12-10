@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/finom/rootid/actions/workflows/ci.yml/badge.svg)](https://github.com/finom/rootid/actions/workflows/ci.yml) [![npm version](https://img.shields.io/npm/v/rootid.svg?color=brightgreen)](https://www.npmjs.com/package/rootid) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/finom/rootid/badge)](https://scorecard.dev/viewer/?uri=github.com/finom/rootid)
 
-A number goes in, another number comes out. No two inputs give the same output, and finding the input from the output gets harder as the numbers grow.
+A number goes in, another number comes out, and no two inputs give the same output.
 
 ```ts
 ids.encode(1); // '5USNA4'
@@ -10,7 +10,7 @@ ids.encode(2); // 'TG1KuI'
 ids.encode(3); // 'JyWP58'
 ```
 
-The everyday use is short public IDs. A UUID is unique but 36 characters long. A database counter is short, but it tells every visitor how many orders you have and what the next link will be. rootid turns the counter into a few characters that look random and never collide. Store the result next to the row, as in `thing/5USNA4`.
+Use it when you want IDs that are short, unique and do not show the counter behind them, as in `thing/5USNA4`. Store the ID next to the row.
 
 ![The first 600 counters of a config and their outputs, scattered over the whole range](images/scatter.svg)
 
@@ -22,7 +22,7 @@ npm install rootid
 
 ## Use
 
-Make the two numbers once and store them, for example in your app's config.
+Make the two numbers once. Store them and keep them secret.
 
 ```ts
 import { createConfig } from 'rootid';
@@ -42,49 +42,61 @@ ids.encode(1000000); // 'O2W6wg'
 ids.convert(1000000); // 15944363040n, the same output as a number
 ```
 
-The same numbers and the same counter always give the same output. rootid stores nothing, and nothing is random after `createConfig`.
+The same numbers and the same counter always give the same output.
 
-## Pick a size
+## Compared with a UUID
 
-The size of the prime decides two things: how many outputs there are, and how long it takes to find the counter behind an output.
+|                | UUID v4                        | rootid                                       |
+| -------------- | ------------------------------ | -------------------------------------------- |
+| Length         | 36 characters                  | you choose; 6 characters give 60 billion IDs |
+| Unique         | almost certainly: it is random | always: the math rules a repeat out          |
+| Needs          | nothing                        | a counter and the two stored numbers         |
+| Can be guessed | no                             | no, while the two numbers stay secret        |
 
-| Size                          | Outputs                  | Time to find the counter      |
-| ----------------------------- | ------------------------ | ----------------------------- |
-| `length: 4`                   | 14 million               | 0.0002 seconds                |
-| `length: 6`                   | 60 billion               | 0.03 seconds                  |
-| `length: 8`                   | 246 trillion             | 2 seconds                     |
-| `length: 11`                  | 64 billion billion       | about an hour                 |
-| `bits: 512` (86 characters)   | a number of 154 digits   | about 3 months                |
-| `bits: 2048` (342 characters) | a number of 617 digits   | 150,000 lives of the universe |
-| `bits: 4096` (683 characters) | a number of 1,234 digits | 10^17 lives of the universe   |
+| Length | IDs you get, at least     |
+| ------ | ------------------------- |
+| 4      | 14 million                |
+| 6      | 60 billion                |
+| 8      | 246 trillion              |
+| 11     | 64 billion billion        |
+| 21     | more than there are UUIDs |
 
-The first three rows are measured with `crack` on one core of an Apple M4 Pro. The rest come from `estimate` and are rough.
+`length` counts characters of the default alphabet: `A-Z`, `a-z`, `0-9`, `-`, `_`.
 
-So a short ID keeps the counter from visitors and from anyone who is not trying hard. An attacker with a laptop gets through it. Real protection starts at 2048 bits, the size Diffie-Hellman key exchange uses.
+## How secret it is
 
-`length` counts characters of the default alphabet (`A-Z`, `a-z`, `0-9`, `-`, `_`). `bits` sets the size of the prime directly. For 2048, 3072 and 4096 bits `createConfig` takes the standard primes of [RFC 3526](https://www.rfc-editor.org/rfc/rfc3526), because finding a prime that large takes minutes to hours. The root is still random.
+Choose the prime and the root well, keep them secret, and an output says nothing about its counter. `createConfig` does the choosing.
 
-## What it hides
+It breaks in one way. Someone who collects about six IDs made one after another can compute the prime and the root from them. With the two numbers he finds small counters by trying 1, 2, 3... and predicts the next IDs. A longer ID does not stop this. [test/limits.test.ts](test/limits.test.ts) shows the attack, and shows that IDs that are not neighbours give nothing away.
 
-rootid hides the counter behind an output. Getting it back is the discrete logarithm problem, and the table above says how long that takes.
-
-It does not hide the pattern between outputs. Each output is the one before it multiplied by the root. Someone who sees six outputs made in a row can compute the prime and the root, and then the next outputs. This holds at every size, and [test/limits.test.ts](test/limits.test.ts) does it in a few lines.
-
-Use rootid for order numbers, short links and public record IDs. For passwords, tokens and anything that grants access, use random bytes.
+So rootid fits order numbers, short links and public record IDs. For passwords, tokens and anything that grants access, use random bytes.
 
 ## Break it yourself
 
 ```ts
 ids.crack('O2W6wg');
-// { counter: 1000000n, steps: 290120, seconds: 0.037 }
+// { counter: 1000000n, method: 'counting', steps: 1000000, seconds: 0.03 }
 
 ids.estimate();
 // { method: 'search', seconds: 0.035, text: 'under a second' }
 ```
 
-`crack` attacks an output the way an attacker would, with Pollard's rho, the usual search for a prime of this kind. It stops after `maxSeconds` (10 by default) and then returns `counter: null`. Run it on your own config to see how much time your size buys.
+`crack` plays the attacker who already has your two numbers. It tries the counters 0, 1, 2... up to a million, then runs a real search (Pollard's rho). It stops after `maxSeconds`, 10 by default, and then returns `counter: null`.
 
-`estimate` tells the time without doing the work. For a small prime it times `crack` on this computer. For a large one it scales from the largest prime ever broken this way: 240 digits, about 3,200 core-years, in 2019.
+`estimate` says how long the search takes for a counter anywhere in the range:
+
+| Size                          | Search time                   |
+| ----------------------------- | ----------------------------- |
+| `length: 6`                   | 0.03 seconds                  |
+| `length: 8`                   | 2 seconds                     |
+| `length: 11`                  | about an hour                 |
+| `bits: 2048` (342 characters) | 150,000 lives of the universe |
+
+The first two rows are measured on one core of an Apple M4 Pro. The others are rough: the last one is scaled from the largest prime ever broken this way, 240 digits in about 3,200 core-years (2019).
+
+## Sizes above a short ID
+
+`createConfig({ bits: 2048 })` sets the size of the prime directly, up to 8192 bits. For 2048, 3072 and 4096 bits it takes the standard primes of [RFC 3526](https://www.rfc-editor.org/rfc/rfc3526), because finding a prime that large takes minutes to hours. The root is still random.
 
 ## Your own numbers
 
@@ -119,11 +131,11 @@ The alphabet is stored in the config next to the two numbers.
 - `rootid({ prime, root, alphabet })` returns:
   - `convert(counter)`: the output as a bigint, from 2 to `prime - 1`.
   - `encode(counter)`: the same output as text, always `length` characters.
-  - `crack(output, { maxSeconds = 10 })`: `{ counter, steps, seconds }`.
+  - `crack(output, { maxSeconds = 10 })`: `{ counter, method, steps, seconds }`.
   - `estimate()`: `{ method, seconds, text }`.
   - `length`, `capacity`, `bits`, `alphabet`, `prime`, `root`.
 
-A counter is a whole number from `0` to `capacity - 1`, as a number or a bigint. One conversion takes about 2 microseconds at 6 characters and up to 8 milliseconds at 2048 bits.
+A counter is a whole number from `0` to `capacity - 1`, as a number or a bigint. One conversion takes about 2 microseconds at 6 characters.
 
 ## How it works
 
@@ -137,7 +149,7 @@ where `p` is a prime and `g` is a primitive root of `p`: a number whose powers g
 
 Finding a primitive root is the hard part. No formula gives one, and testing a candidate needs the prime factors of `p - 1`. rootid uses only strong primes, where `p = 2q + 1` and `q` is a prime too. The factors of `p - 1` are then 2 and `q`, and the test is one line: `g^q mod p` must be `p - 1`.
 
-Strong primes are also the ones that make the way back as hard as it can be. My [thesis](https://github.com/finom/discrete-log-thesis) shows what happens with the other kind.
+Strong primes also make the way back as hard as it can be. My [thesis](https://github.com/finom/discrete-log-thesis) shows what happens with the other kind.
 
 ## License
 

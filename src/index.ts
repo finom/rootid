@@ -36,7 +36,9 @@ export interface ConfigOptions {
 export interface CrackResult {
   /** The counter that gives the output, or `null` when the time ran out. */
   counter: bigint | null;
-  /** How many steps the search made. */
+  /** `counting`: found by trying the counters 0, 1, 2... `search`: found by Pollard's rho. */
+  method: 'counting' | 'search';
+  /** How many steps were made. */
   steps: number;
   seconds: number;
 }
@@ -55,9 +57,12 @@ export interface RootId {
   convert(counter: number | bigint): bigint;
   /** The same output written in the alphabet, always `length` characters. */
   encode(counter: number | bigint): string;
-  /** Tries to find the counter of an output, the way an attacker would. Stops after `maxSeconds` (default 10). */
+  /**
+   * Tries to find the counter of an output, the way an attacker who has the prime and the root would:
+   * first the counters 0, 1, 2... up to a million, then a search. Stops after `maxSeconds` (default 10).
+   */
   crack(output: string | bigint, options?: { maxSeconds?: number }): CrackResult;
-  /** How long `crack` and better attacks would take for this prime. A rough figure. */
+  /** How long the search for a counter anywhere in the range would take. A rough figure. */
   estimate(): Estimate;
   /** How many characters `encode` gives. */
   readonly length: number;
@@ -334,30 +339,41 @@ export const rootid = (config: Config): RootId => {
       return [(x * x) % p, (2n * a) % q, (2n * c) % q];
     };
 
-  const crack = (output: string | bigint, { maxSeconds = 10 }: { maxSeconds?: number } = {}): CrackResult => {
-    const y = toNumber(output);
+  const COUNTING_LIMIT = 2 ** 20;
+
+  /** The search for the counter of y. `counting` adds the cheap first try: the counters 0, 1, 2... */
+  const attack = (y: bigint, maxSeconds: number, counting: boolean): CrackResult => {
     const started = performance.now();
     const elapsed = () => (performance.now() - started) / 1000;
+    let steps = 0;
+    if (counting) {
+      // A counter from a database is small, and small counters need no cleverness.
+      for (let power = g; steps < COUNTING_LIMIT; power = (power * g) % p) {
+        if (power === y) return { counter: BigInt(steps), method: 'counting', steps, seconds: elapsed() };
+        steps += 1;
+        if ((steps & 4095) === 0 && elapsed() > maxSeconds / 4) break;
+      }
+    }
+
     const odd = powMod(y, q, p) === 1n ? 0n : 1n;
     const target = odd ? (y * inverseRoot) % p : y;
-    const done = (half: bigint | null, steps: number): CrackResult => ({
+    const done = (half: bigint | null): CrackResult => ({
       counter: half === null ? null : 2n * half + odd - 1n,
+      method: 'search',
       steps,
       seconds: elapsed(),
     });
-    if (target === 1n) return done(0n, 0);
+    if (target === 1n) return done(0n);
 
     if (q < 4096n) {
       // A group this small is simply walked through.
-      let power = 1n;
-      for (let half = 0; ; half += 1) {
-        if (power === target) return done(BigInt(half), half);
-        power = (power * square) % p;
+      for (let half = 0n, power = 1n; ; half += 1n, power = (power * square) % p) {
+        if (power === target) return done(half);
+        steps += 1;
       }
     }
 
     const step = walk(target);
-    let steps = 0;
     for (;;) {
       const [a0, c0] = [randomBelow(q), randomBelow(q)];
       let slow: State = [(powMod(square, a0, p) * powMod(target, c0, p)) % p, a0, c0];
@@ -366,21 +382,24 @@ export const rootid = (config: Config): RootId => {
         slow = step(slow);
         fast = step(step(fast));
         steps += 1;
-        if ((steps & 4095) === 0 && elapsed() > maxSeconds) return done(null, steps);
+        if ((steps & 4095) === 0 && elapsed() > maxSeconds) return done(null);
       } while (slow[0] !== fast[0]);
       const difference = (((fast[2] - slow[2]) % q) + q) % q;
       if (difference === 0n) continue; // a useless meeting; walk again from another start
       const half = (((((slow[1] - fast[1]) % q) + q) % q) * invMod(difference, q)) % q;
-      if (powMod(square, half, p) === target) return done(half, steps);
+      if (powMod(square, half, p) === target) return done(half);
     }
   };
 
+  const crack = (output: string | bigint, { maxSeconds = 10 }: { maxSeconds?: number } = {}): CrackResult =>
+    attack(toNumber(output), maxSeconds, true);
+
   const estimate = (): Estimate => {
-    // The speed of this computer: crack() itself runs on random outputs for a moment.
+    // The speed of this computer: the search itself runs on random outputs for a moment.
     let [steps, seconds, finished] = [0, 0, 0];
     const started = performance.now();
     do {
-      const run = crack(2n + randomBelow(p - 3n), { maxSeconds: 0.02 });
+      const run = attack(2n + randomBelow(p - 3n), 0.02, false);
       steps += run.steps;
       seconds += run.seconds;
       if (run.counter !== null) finished += 1;

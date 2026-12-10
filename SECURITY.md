@@ -10,4 +10,4 @@ Report privately through GitHub's [security advisory form](https://github.com/fi
 
 The package has no runtime dependencies and performs no I/O.
 
-Two things are known and documented in the README, so they are not vulnerabilities: a small prime can be searched through (`crack` does it), and someone who sees several outputs in a row can compute the next ones. Do not use rootid outputs as passwords, tokens or access keys.
+The prime and the root are meant to be kept secret. Two things are known and documented in the README, so they are not vulnerabilities: someone who sees several outputs made in a row can compute the two numbers, and with the two numbers small counters and small primes can be searched through (`crack` does it). Do not use rootid outputs as passwords, tokens or access keys.

@@ -36,8 +36,32 @@ test('someone who sees six outputs in a row can work out the prime, the root and
   }
 });
 
-test('the counter behind a large output stays out of reach', () => {
+test('with the prime and the root in hand, a small counter is found by counting, even at 2048 bits', () => {
+  const secret = rootid(createConfig({ bits: 2048 }));
+  const output = secret.encode(54321);
+  // the attacker rebuilds the converter from the two numbers and counts
+  const attacker = rootid({ prime: secret.prime, root: secret.root });
+  const result = attacker.crack(output, { maxSeconds: 20 });
+  assert.equal(result.counter, 54321n);
+  assert.equal(result.method, 'counting');
+});
+
+test('outputs of counters that are not neighbours do not give the prime away', () => {
+  for (const options of [{ length: 6 }, { bits: 256 }]) {
+    const ids = rootid(createConfig(options));
+    const seen = [100, 250, 513, 1024, 4000, 9999].map((counter) => ids.convert(counter));
+    let multiple = 0n;
+    for (let i = 0; i + 2 < seen.length; i += 1) {
+      const [a, b, c] = [seen[i] ?? 0n, seen[i + 1] ?? 0n, seen[i + 2] ?? 0n];
+      multiple = gcd(multiple, b * b - a * c);
+    }
+    assert.notEqual(multiple % ids.prime, 0n);
+  }
+});
+
+test('the counter behind an output of a large prime stays out of reach when it is not small', () => {
   const ids = rootid(createConfig({ bits: 2048 }));
-  assert.equal(ids.crack(ids.convert(5n ** 200n), { maxSeconds: 0.3 }).counter, null);
+  const result = ids.crack(ids.convert(5n ** 200n), { maxSeconds: 0.4 });
+  assert.equal(result.counter, null);
   assert.match(ids.estimate().text, /lives of the universe/);
 });

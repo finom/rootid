@@ -189,10 +189,21 @@ test('crack finds the counter of a small config', () => {
   }
 });
 
+test('crack finds a small counter by counting, whatever the size of the prime', () => {
+  for (const bits of [36, 128, 2048]) {
+    const ids = rootid(createConfig({ bits }));
+    const result = ids.crack(ids.encode(54321), { maxSeconds: 20 });
+    assert.equal(result.counter, 54321n);
+    assert.equal(result.method, 'counting');
+    assert.equal(result.steps, 54321);
+  }
+});
+
 test('crack gives up on a large prime when the time runs out', () => {
   const ids = rootid(createConfig({ bits: 128 }));
   const result = ids.crack(ids.encode(123456789), { maxSeconds: 0.2 });
   assert.equal(result.counter, null);
+  assert.equal(result.method, 'search');
   assert.ok(result.steps > 0);
   assert.ok(result.seconds >= 0.2 && result.seconds < 2);
 });
@@ -228,8 +239,15 @@ test('estimate grows with the prime and names the method', () => {
 test('estimate agrees with what crack really takes', () => {
   const ids = rootid(createConfig({ length: 7 }));
   const guess = ids.estimate().seconds;
+  // counters spread over the whole range; small ones would be found by counting
+  const far = (i: number) => (0x9e3779b97f4a7c15n * BigInt(i + 1)) % ids.capacity;
   let total = 0;
-  for (let i = 0; i < 8; i += 1) total += ids.crack(ids.encode(1000 + i), { maxSeconds: 60 }).seconds;
+  for (let i = 0; i < 8; i += 1) {
+    const result = ids.crack(ids.encode(far(i)), { maxSeconds: 60 });
+    assert.equal(result.counter, far(i));
+    assert.equal(result.method, 'search');
+    total += result.seconds;
+  }
   const real = total / 8;
   assert.ok(guess > real / 3 && guess < real * 3, `estimate ${guess} s, measured ${real} s`);
 });
