@@ -27,6 +27,10 @@ ids.encode(1043); // 'a1vu'  ->  order/a1vu
 ids.capacity; // 16121781n: room for every order the business will ever have
 ```
 
+Orders come in one after another, and their IDs land all over the range:
+
+![The first 600 order numbers of the shop and their IDs, scattered over the whole range](images/scatter.svg)
+
 ## Install
 
 ```bash
@@ -159,17 +163,15 @@ A counter is a whole number from `0` to `capacity - 1`, as a number or a bigint.
 
 ## How it works
 
-The output of counter `n` is
+The output of counter $n$ is
 
-```
-g^(n + 1) mod p
-```
+$$g^{\,n+1} \bmod p$$
 
-where `p` is a prime and `g` is a primitive root of `p`: a number whose powers go through every value from 1 to `p - 1` once before they repeat. That is why two counters never share an output.
+where $p$ is a prime and $g$ is a primitive root of $p$: a number whose powers go through every value from 1 to $p - 1$ once before they repeat. That is why two counters never share an output.
 
-![The first 600 counters of a config and their outputs, scattered over the whole range](images/scatter.svg)
+Finding a primitive root is the hard part. No formula gives one, and testing a candidate needs the prime factors of $p - 1$. rootid uses only strong primes, where $p = 2q + 1$ and $q$ is a prime too. The factors of $p - 1$ are then 2 and $q$, and the test is one line:
 
-Finding a primitive root is the hard part. No formula gives one, and testing a candidate needs the prime factors of `p - 1`. rootid uses only strong primes, where `p = 2q + 1` and `q` is a prime too. The factors of `p - 1` are then 2 and `q`, and the test is one line: `g^q mod p` must be `p - 1`.
+$$g^{\,q} \bmod p = p - 1$$
 
 Strong primes also make the way back as hard as it can be. My [thesis](https://github.com/finom/discrete-log-thesis) shows what happens with the other kind.
 

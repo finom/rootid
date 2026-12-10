@@ -6,7 +6,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { rootid } from '../dist/index.js';
 
-const ids = rootid({ prime: '67484402039', root: '63782339382' });
+// The shop of the README: 4 characters, about 10 million orders expected.
+const ids = rootid({ prime: '16121783', root: '13636361' });
 const COUNT = 600;
 
 const C = { surface: '#12161d', panel: '#1a202a', grid: '#262d38', text: '#eef1f5', dim: '#9aa4b2', mark: '#338ced' };
@@ -23,11 +24,11 @@ const text = (x, y, s, { size = 16, fill = C.text, weight = 400, anchor = 'start
 const share = (counter) => Number(ids.convert(counter)) / Number(ids.prime);
 
 let body =
-  text(40, 52, 'Counters in, scattered outputs out', { size: 26, weight: 700 }) +
+  text(40, 52, 'Order numbers in, scattered IDs out', { size: 26, weight: 700 }) +
   text(
     40,
     80,
-    `The first ${COUNT} counters of one config. No output repeats before all ${Math.round(Number(ids.capacity) / 1e9)} billion are used.`,
+    `The first ${COUNT} orders of the shop. No ID repeats before all ${Math.floor(Number(ids.capacity) / 1e6)} million are used.`,
     {
       size: 16,
       fill: C.dim,
@@ -37,8 +38,8 @@ let body =
 // the list
 const listX = 40;
 body += `<rect x="${listX}" y="112" width="250" height="${H - 152}" rx="12" fill="${C.panel}"/>`;
-body += text(listX + 24, 146, 'counter', { size: 13, fill: C.dim });
-body += text(listX + 226, 146, 'as text', { size: 13, fill: C.dim, anchor: 'end' });
+body += text(listX + 24, 146, 'order', { size: 13, fill: C.dim });
+body += text(listX + 226, 146, 'ID', { size: 13, fill: C.dim, anchor: 'end' });
 for (let row = 0; row < 10; row += 1) {
   const y = 180 + row * 30;
   body += text(listX + 24, y, row + 1, { size: 17, font: MONO, fill: C.dim });
@@ -59,18 +60,22 @@ for (const counter of [1, 100, 200, 300, 400, 500, 600]) {
   body += `<line x1="${X(counter)}" x2="${X(counter)}" y1="${plot.bottom}" y2="${plot.bottom + 6}" stroke="${C.dim}" stroke-width="1"/>`;
   body += text(X(counter), plot.bottom + 26, counter, { size: 14, fill: C.dim, anchor: 'middle' });
 }
-body += text((plot.left + plot.right) / 2, plot.bottom + 54, 'counter', { size: 15, fill: C.dim, anchor: 'middle' });
+body += text((plot.left + plot.right) / 2, plot.bottom + 54, 'order number', {
+  size: 15,
+  fill: C.dim,
+  anchor: 'middle',
+});
 body += text(
   plot.left,
   plot.top - 16,
-  'each dot is one output, placed by its value between the lowest and the highest one',
+  'each dot is one order, placed by the value of its ID between the lowest and the highest ID',
   { size: 14, fill: C.dim }
 );
 for (let counter = 1; counter <= COUNT; counter += 1) {
   body += `<circle cx="${X(counter).toFixed(1)}" cy="${Y(share(counter)).toFixed(1)}" r="2.6" fill="${C.mark}"/>`;
 }
 
-const title = `The first ${COUNT} counters of a rootid config and their outputs: the outputs are scattered over the whole range.`;
+const title = `The first ${COUNT} order numbers of the shop and their IDs: the IDs are scattered over the whole range.`;
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(title)}">
 <title>${esc(title)}</title>
 <rect width="${W}" height="${H}" rx="18" fill="${C.surface}"/>
