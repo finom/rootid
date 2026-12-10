@@ -1,6 +1,6 @@
 # rootid
 
-[![CI](https://github.com/finom/rootid/actions/workflows/ci.yml/badge.svg)](https://github.com/finom/rootid/actions/workflows/ci.yml) [![npm version](https://img.shields.io/npm/v/rootid.svg?color=brightgreen)](https://www.npmjs.com/package/rootid) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/finom/rootid/badge)](https://scorecard.dev/viewer/?uri=github.com/finom/rootid)
+[![CI](https://github.com/finom/rootid/actions/workflows/ci.yml/badge.svg)](https://github.com/finom/rootid/actions/workflows/ci.yml) [![npm version](https://img.shields.io/npm/v/rootid.svg?color=brightgreen)](https://www.npmjs.com/package/rootid) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/finom/rootid/badge)](https://scorecard.dev/viewer/?uri=github.com/finom/rootid) [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17953/badge)](https://www.bestpractices.dev/projects/17953)
 
 A number goes in, a pseudo-random number comes out, and no two inputs give the same output.
 
