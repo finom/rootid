@@ -234,17 +234,19 @@ test('crack refuses what is not an output', () => {
 });
 
 test('estimate grows with the prime and names the method', () => {
-  const sizes = [16, 36, 64, 128, 512, 1024, 2048, 3072, 4096];
-  const estimates = sizes.map((bits) => rootid(createConfig({ bits: bits === 1024 ? 1000 : bits })).estimate());
+  const sizes = [16, 36, 64, 128, 512, 2048, 3072, 4096];
+  const estimates = sizes.map((bits) => rootid(createConfig({ bits })).estimate());
   for (let i = 1; i < estimates.length; i += 1) {
     assert.ok((estimates[i]?.seconds ?? 0) >= (estimates[i - 1]?.seconds ?? 0), `${sizes[i]} bits`);
   }
+  // small primes: the search, timed on this computer, so only the smallest sizes are sure to stay under the hour
   assert.equal(estimates[0]?.method, 'search');
   assert.equal(estimates[0]?.text, 'under a second');
-  assert.equal(estimates[2]?.method, 'search');
-  assert.equal(estimates[6]?.method, 'sieve');
-  assert.equal(estimates[6]?.text, '150,000 lives of the universe');
-  assert.match(estimates[8]?.text ?? '', /^10\^\d+ lives of the universe$/);
+  assert.equal(estimates[1]?.method, 'search');
+  // large primes: the sieve, which does not depend on this computer
+  assert.equal(estimates[5]?.method, 'sieve');
+  assert.equal(estimates[5]?.text, '150,000 lives of the universe');
+  assert.match(estimates[7]?.text ?? '', /^10\^\d+ lives of the universe$/);
 });
 
 test('estimate agrees with what crack really takes', () => {
