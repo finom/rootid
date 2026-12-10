@@ -12,6 +12,8 @@ permissions: read-all
 
 jobs:
   analysis:
+    # Scorecard reads public repositories only.
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     permissions:
       security-events: write # upload the SARIF result
