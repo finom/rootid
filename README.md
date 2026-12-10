@@ -18,7 +18,9 @@ A product I once worked on had plain numbers in its links: `/1`, `/2`, `/3`. The
 
 Take invoices. A business expects about 10 million of them at most, and 4 characters hold 16 million.
 
-![Three invoices numbered by a counter, by a UUID and by rootid; rootid hides the count in 4 characters](images/invoices.svg)
+- a counter, `invoice/1041`: short, but shows the count and the next link
+- a UUID, `invoice/7c9e6679-7425-40de-944b-e07fc1f90ae7`: hides the count, 36 characters
+- rootid, `invoice/Vzg4`: hides the count, 4 characters
 
 ```ts
 const ids = rootid({ prime: '16121783', root: '13636361' }); // from createConfig({ length: 4 })
@@ -104,7 +106,7 @@ ids.estimate();
 ```ts
 import { BASE62, createConfig } from 'rootid';
 
-createConfig({ bits: 2048 }); // any size up to 8192 bits
+createConfig({ bits: 2048 }); // any size up to 2048 bits, or 3072, or 4096
 createConfig({ length: 6, alphabet: BASE62 }); // letters and digits only
 createConfig({ length: 9, alphabet: '0123456789' }); // or your own characters
 ```
@@ -141,7 +143,7 @@ $$g^{n+1} \bmod p$$
 
 where $p$ is a prime and $g$ is a primitive root of $p$: a number whose powers go through every value from 1 to $p - 1$ once before they repeat. So two counters never share an output.
 
-rootid uses only strong primes, $p = 2q + 1$ with $q$ prime. They make the way back as hard as it can be. My [thesis](https://github.com/finom/discrete-log-thesis) shows what happens with the other kind.
+rootid uses only strong primes, $p = 2q + 1$ with $q$ prime. With them the factors of $p - 1$ give no shortcut on the way back. My [thesis](https://github.com/finom/discrete-log-thesis) shows what happens with the other kind.
 
 ## License
 

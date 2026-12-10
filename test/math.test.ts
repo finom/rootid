@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { rootid } from '../dist/index.js';
+import { createConfig, rootid } from '../dist/index.js';
 
 // Brute force, with plain numbers and no shared code: the library must agree with it everywhere.
 const LIMIT = 3000;
@@ -110,4 +110,23 @@ test('numbers that fool weaker prime tests are refused', () => {
       assert.throws(() => rootid({ prime: 2n * fake + 1n, root }), TypeError, `2 * ${fake} + 1`);
     }
   }
+});
+
+test('a pair built on a fake prime is refused every time', () => {
+  // q = 401087 * 2807603 * 5214119 passes a random prime test once in 4 tries, p = 2q + 1 is prime,
+  // and the root has order 2 * 401087, so its outputs would repeat every 802174 counters
+  for (let attempt = 0; attempt < 5000; attempt += 1) {
+    assert.throws(() => rootid({ prime: '11743166486348649719', root: '10584097405461203096' }), TypeError);
+  }
+});
+
+test('in a narrow range every strong prime is as likely as any other', () => {
+  // 8 bits hold three strong primes: 167, 179 and 227
+  const seen = new Map<string, number>();
+  for (let run = 0; run < 3000; run += 1) {
+    const prime = String(createConfig({ bits: 8 }).prime);
+    seen.set(prime, (seen.get(prime) ?? 0) + 1);
+  }
+  assert.deepEqual([...seen.keys()].sort(), ['167', '179', '227']);
+  for (const count of seen.values()) assert.ok(count > 850 && count < 1150, `${count}`);
 });

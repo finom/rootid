@@ -175,9 +175,10 @@ test('convert and encode refuse what is not a counter of the config', () => {
 test('createConfig refuses sizes and alphabets it cannot use', () => {
   assert.throws(() => createConfig({ length: 0 }), RangeError);
   assert.throws(() => createConfig({ length: 2.5 }), RangeError);
-  assert.throws(() => createConfig({ length: 1025 }), RangeError);
+  assert.throws(() => createConfig({ length: 342 }), RangeError);
+  assert.throws(() => createConfig({ bits: 2049 }), RangeError);
   assert.throws(() => createConfig({ bits: 7 }), RangeError);
-  assert.throws(() => createConfig({ bits: 8193 }), RangeError);
+  assert.throws(() => createConfig({ bits: 4097 }), RangeError);
   assert.throws(() => createConfig({ bits: 16.5 }), RangeError);
   assert.throws(() => createConfig({ length: 6, bits: 36 }), TypeError);
   assert.throws(() => createConfig({ length: 1, alphabet: '01' }), /no strong prime/); // the range holds 2 only
@@ -247,6 +248,8 @@ test('estimate grows with the prime and names the method', () => {
   assert.equal(estimates[5]?.method, 'sieve');
   assert.equal(estimates[5]?.text, '150,000 lives of the universe');
   assert.match(estimates[7]?.text ?? '', /^10\^\d+ lives of the universe$/);
+  // between the two, where the sieve formula is too kind, it says so
+  assert.equal(estimates[3]?.text, 'an hour or less');
 });
 
 test('estimate agrees with what crack really takes', () => {

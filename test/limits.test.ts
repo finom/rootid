@@ -46,7 +46,7 @@ test('with the prime and the root in hand, a small counter is found by counting,
   assert.equal(result.method, 'counting');
 });
 
-test('outputs of counters that are not neighbours do not give the prime away', () => {
+test('the neighbour trick fails on outputs with gaps between them', () => {
   for (const options of [{ length: 6 }, { bits: 256 }]) {
     const ids = rootid(createConfig(options));
     const seen = [100, 250, 513, 1024, 4000, 9999].map((counter) => ids.convert(counter));
@@ -56,6 +56,26 @@ test('outputs of counters that are not neighbours do not give the prime away', (
       multiple = gcd(multiple, b * b - a * c);
     }
     assert.notEqual(multiple % ids.prime, 0n);
+  }
+});
+
+test('outputs with gaps give the prime away to someone who knows the gaps', () => {
+  for (const options of [{ length: 6 }, { bits: 256 }]) {
+    const ids = rootid(createConfig(options));
+    const counters = [500, 503, 504, 510, 511, 515, 517];
+    const seen = counters.map((counter) => ids.convert(counter));
+    let multiple = 0n;
+    for (let i = 0; i + 2 < seen.length; i += 1) {
+      const [a, b, c] = [seen[i] ?? 0n, seen[i + 1] ?? 0n, seen[i + 2] ?? 0n];
+      const [first, second] = [
+        (counters[i + 1] ?? 0) - (counters[i] ?? 0),
+        (counters[i + 2] ?? 0) - (counters[i + 1] ?? 0),
+      ];
+      // b / a = g^first and c / b = g^second, so b^(first + second) = a^second * c^first modulo the prime
+      multiple = gcd(multiple, b ** BigInt(first + second) - a ** BigInt(second) * c ** BigInt(first));
+    }
+    assert.equal(multiple % ids.prime, 0n);
+    assert.ok(multiple / ids.prime < 1000n);
   }
 });
 

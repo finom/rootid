@@ -4,7 +4,8 @@
 // of g walk through every number from 1 to p - 1 exactly once. The number 1 itself is left out.
 //
 // Going back from an output to its counter is the discrete logarithm problem. p is always a strong prime,
-// p = 2q + 1 with q prime, so the only way back is a search whose length grows with the size of p.
+// p = 2q + 1 with q prime, so no shortcut through the factors of p - 1 exists, and the way back gets slower
+// as p grows.
 
 import { STANDARD_PRIMES } from './standard-primes.js';
 
@@ -75,8 +76,9 @@ export interface RootId {
   readonly root: bigint;
 }
 
-const MAX_LENGTH = 1024;
-const MAX_BITS = 8192;
+// A strong prime above this size takes too long to find. 3072 and 4096 bits have standard primes.
+const MAX_GENERATED_BITS = 2048;
+const MAX_BITS = 4096;
 const MIN_BITS = 8;
 
 let smallPrimes: number[] | undefined;
@@ -128,7 +130,14 @@ const randomBelow = (limit: bigint): bigint => {
   }
 };
 
-/** Trial division, then Miller-Rabin with random bases. A composite passes with a chance below 4^-rounds. */
+// With these 13 bases Miller-Rabin is exact for every number below EXACT_BELOW (Sorenson and Webster, 2015).
+const FIXED_BASES = [2n, 3n, 5n, 7n, 11n, 13n, 17n, 19n, 23n, 29n, 31n, 37n, 41n];
+const EXACT_BELOW = 3317044064679887385961981n;
+
+/**
+ * Trial division, then Miller-Rabin. Exact for every number below 3.3 * 10^24, which covers primes of up to
+ * 13 characters. Above that, `rounds` random bases follow, and a composite passes with a chance below 4^-rounds.
+ */
 const isProbablePrime = (n: bigint, rounds: number): boolean => {
   if (n < 2n) return false;
   for (const prime of primes()) {
@@ -142,30 +151,41 @@ const isProbablePrime = (n: bigint, rounds: number): boolean => {
     odd >>= 1n;
     twos += 1;
   }
-  witness: for (let round = 0; round < rounds; round += 1) {
-    let x = powMod(2n + randomBelow(n - 3n), odd, n);
-    if (x === 1n || x === n - 1n) continue;
+  const passes = (base: bigint): boolean => {
+    let x = powMod(base, odd, n);
+    if (x === 1n || x === n - 1n) return true;
     for (let i = 1; i < twos; i += 1) {
       x = (x * x) % n;
-      if (x === n - 1n) continue witness;
+      if (x === n - 1n) return true;
     }
     return false;
-  }
+  };
+  if (!FIXED_BASES.every(passes)) return false;
+  if (n < EXACT_BELOW) return true;
+  for (let round = 0; round < rounds; round += 1) if (!passes(2n + randomBelow(n - 3n))) return false;
   return true;
+};
+
+const gcd = (a: bigint, b: bigint): bigint => {
+  let [x, y] = [a < 0n ? -a : a, b < 0n ? -b : b];
+  while (y > 0n) [x, y] = [y, x % y];
+  return x;
 };
 
 /** True when q and 2q + 1 are both prime. Cheap checks come first, because nearly every q fails. */
 const makesStrongPrime = (q: bigint): boolean => {
+  if (q < 3n) return false;
   const p = 2n * q + 1n;
   for (let i = 0; i < 300; i += 1) {
     const small = BigInt(primes()[i] ?? 2);
     if (small * small > q) break;
     if (q % small === 0n || p % small === 0n) return false;
   }
-  return isProbablePrime(q, 1) && isProbablePrime(p, 1) && isProbablePrime(q, 32) && isProbablePrime(p, 32);
+  const quick = (n: bigint) => powMod(2n, n - 1n, n) === 1n;
+  return quick(q) && quick(p) && isProbablePrime(q, 32) && isProbablePrime(p, 32);
 };
 
-/** A random strong prime p with low <= p < high. */
+/** A random strong prime p with low <= p < high, each one as likely as any other. */
 const findStrongPrime = (low: bigint, high: bigint): bigint => {
   const first = low / 2n; // the smallest q with 2q + 1 >= low
   const candidates = (high - 2n) / 2n - first + 1n; // q runs up to the largest one with 2q + 1 < high
@@ -175,13 +195,14 @@ const findStrongPrime = (low: bigint, high: bigint): bigint => {
       if (makesStrongPrime(q)) return 2n * q + 1n;
     }
   }
-  // A narrow range may hold no strong prime at all, so every q is tried once, from a random start.
-  const start = candidates > 0n ? randomBelow(candidates) : 0n;
-  for (let i = 0n; i < candidates; i += 1n) {
-    const q = first + ((start + i) % candidates);
-    if (q >= 3n && makesStrongPrime(q)) return 2n * q + 1n;
+  // A narrow range may hold no strong prime at all, so all of them are listed and one is drawn.
+  const found: bigint[] = [];
+  for (let q = first; q < first + candidates; q += 1n) if (makesStrongPrime(q)) found.push(2n * q + 1n);
+  const pick = found[Number(randomBelow(BigInt(Math.max(found.length, 1))))];
+  if (pick === undefined) {
+    throw new RangeError('rootid: there is no strong prime of this size; use a longer length or more bits');
   }
-  throw new RangeError('rootid: there is no strong prime of this size; use a longer length or more bits');
+  return pick;
 };
 
 const checkAlphabet = (alphabet: unknown): string => {
@@ -211,14 +232,25 @@ export const createConfig = ({ length, bits, alphabet = BASE64URL }: ConfigOptio
     if (!Number.isInteger(bits) || bits < MIN_BITS || bits > MAX_BITS) {
       throw new RangeError(`rootid: bits must be a whole number from ${MIN_BITS} to ${MAX_BITS}`);
     }
-    p = STANDARD_PRIMES.get(bits) ?? findStrongPrime(1n << BigInt(bits - 1), 1n << BigInt(bits));
+    const standard = STANDARD_PRIMES.get(bits);
+    if (!standard && bits > MAX_GENERATED_BITS) {
+      throw new RangeError(
+        `rootid: above ${MAX_GENERATED_BITS} bits only 3072 and 4096 are offered; or pass your own numbers to rootid()`
+      );
+    }
+    p = standard ?? findStrongPrime(1n << BigInt(bits - 1), 1n << BigInt(bits));
   } else {
     const size = length ?? 6;
-    if (!Number.isInteger(size) || size < 1 || size > MAX_LENGTH) {
-      throw new RangeError(`rootid: length must be a whole number from 1 to ${MAX_LENGTH}`);
+    if (!Number.isInteger(size) || size < 1 || size > MAX_GENERATED_BITS) {
+      throw new RangeError(`rootid: length must be a whole number from 1 to ${MAX_GENERATED_BITS}`);
     }
     // The outputs are the numbers below top; the prime is taken from its highest eighth.
     const top = BigInt(alphabet.length) ** BigInt(size);
+    if (top.toString(2).length - 1 > MAX_GENERATED_BITS) {
+      throw new RangeError(
+        `rootid: this length needs a prime above ${MAX_GENERATED_BITS} bits; use bits: 3072 or 4096, or pass your own numbers to rootid()`
+      );
+    }
     p = findStrongPrime(top - top / 8n + 1n, top);
   }
   // Half of all numbers are primitive roots of a strong prime: those whose power q is -1.
@@ -279,12 +311,16 @@ export const rootid = (config: Config): RootId => {
   if (p < 7n || (p & 1n) === 0n) throw invalid('the prime is too small or even');
   const q = (p - 1n) / 2n;
   // The standard primes are known to be strong; any other pair of numbers is tested.
-  if (![...STANDARD_PRIMES.values()].includes(p) && !(isProbablePrime(q, 8) && isProbablePrime(p, 8))) {
-    throw invalid('the prime must be a strong prime: p and (p - 1) / 2 are both prime');
+  const notStrong = () => invalid('the prime must be a strong prime: p and (p - 1) / 2 are both prime');
+  if (![...STANDARD_PRIMES.values()].includes(p) && !(isProbablePrime(q, 32) && isProbablePrime(p, 32))) {
+    throw notStrong();
   }
   if (g < 2n || g > p - 2n || powMod(g, q, p) !== p - 1n) {
     throw invalid('the root is not a primitive root of the prime, so outputs would repeat');
   }
+  // With q prime, a root whose power q is -1 and whose square minus 1 shares no factor with p proves that
+  // p is prime (Pocklington), so p does not rest on a random test.
+  if (gcd(g * g - 1n, p) !== 1n) throw notStrong();
 
   const base = BigInt(alphabet.length);
   let length = 1;
@@ -395,25 +431,33 @@ export const rootid = (config: Config): RootId => {
     attack(toNumber(output), maxSeconds, true);
 
   const estimate = (): Estimate => {
-    // The speed of this computer: the search itself runs on random outputs for a moment.
+    // The speed of this computer: the search itself runs on random outputs for a moment. The first runs
+    // only warm the engine up and are not counted.
     let [steps, seconds, finished] = [0, 0, 0];
     const started = performance.now();
-    do {
-      const run = attack(2n + randomBelow(p - 3n), 0.02, false);
+    for (let now = started; now - started < 60 || steps === 0; now = performance.now()) {
+      const run = attack(2n + randomBelow(p - 3n), 0.01, false);
+      if (now - started < 30) continue;
       steps += run.steps;
       seconds += run.seconds;
       if (run.counter !== null) finished += 1;
-    } while (performance.now() - started < 20);
+    }
     // A small prime is cracked several times within that moment, and the mean time is the answer.
     // For a larger one the search needs about 1.4 * sqrt(q) steps (measured over many runs).
     const lnSearch =
       finished >= 3
         ? Math.log(Math.max(seconds, 1e-9) / finished)
         : Math.log(1.4) + ln(q) / 2 + Math.log(seconds / Math.max(steps, 1));
-    // The sieve is scaled from the record. Far below the record the formula is too kind, so it never says under an hour.
-    const lnSieve = Math.max(Math.log(3600), RECORD_LN_SECONDS + sieveExponent(ln(p)) - sieveExponent(RECORD_LN_PRIME));
-    const lnSeconds = Math.min(lnSearch, lnSieve);
-    return { method: lnSearch <= lnSieve ? 'search' : 'sieve', seconds: Math.exp(lnSeconds), text: inWords(lnSeconds) };
+    // The sieve is scaled from the record. Far below the record the formula says seconds, which no real run
+    // reaches, so an hour stands in for every such size: "an hour or less".
+    const scaled = RECORD_LN_SECONDS + sieveExponent(ln(p)) - sieveExponent(RECORD_LN_PRIME);
+    const lnSieve = Math.max(Math.log(3600), scaled);
+    if (lnSearch <= lnSieve) return { method: 'search', seconds: Math.exp(lnSearch), text: inWords(lnSearch) };
+    return {
+      method: 'sieve',
+      seconds: Math.exp(lnSieve),
+      text: scaled < lnSieve ? 'an hour or less' : inWords(lnSieve),
+    };
   };
 
   return {
