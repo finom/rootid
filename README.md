@@ -165,13 +165,13 @@ A counter is a whole number from `0` to `capacity - 1`, as a number or a bigint.
 
 The output of counter $n$ is
 
-$$g^{\,n+1} \bmod p$$
+$$g^{n+1} \bmod p$$
 
 where $p$ is a prime and $g$ is a primitive root of $p$: a number whose powers go through every value from 1 to $p - 1$ once before they repeat. That is why two counters never share an output.
 
 Finding a primitive root is the hard part. No formula gives one, and testing a candidate needs the prime factors of $p - 1$. rootid uses only strong primes, where $p = 2q + 1$ and $q$ is a prime too. The factors of $p - 1$ are then 2 and $q$, and the test is one line:
 
-$$g^{\,q} \bmod p = p - 1$$
+$$g^{q} \bmod p = p - 1$$
 
 Strong primes also make the way back as hard as it can be. My [thesis](https://github.com/finom/discrete-log-thesis) shows what happens with the other kind.
 
