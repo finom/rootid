@@ -102,6 +102,8 @@ ids.estimate();
 ## More
 
 ```ts
+import { BASE62, createConfig } from 'rootid';
+
 createConfig({ bits: 2048 }); // any size up to 8192 bits
 createConfig({ length: 6, alphabet: BASE62 }); // letters and digits only
 createConfig({ length: 9, alphabet: '0123456789' }); // or your own characters
