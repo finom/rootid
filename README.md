@@ -14,22 +14,24 @@ Use it when you want IDs that are short, unique and do not show the counter behi
 
 ## A real case
 
-A product I once worked on had links like `order/1`, `order/2`. The client did not want anyone to see how many orders there were. This method hid the order number and kept the link shorter than a UUID. The size was picked from the business: the client expected about 10 million orders at most, and 4 characters hold 16 million.
+A product I once worked on had plain numbers in its links: `/1`, `/2`, `/3`. The client did not want anyone to see the count. This method hid it and kept the link shorter than a UUID.
 
-![Three orders numbered by a counter, by a UUID and by rootid; rootid hides the count in 4 characters](images/orders.svg)
+Take invoices. A business expects about 10 million of them at most, and 4 characters hold 16 million.
+
+![Three invoices numbered by a counter, by a UUID and by rootid; rootid hides the count in 4 characters](images/invoices.svg)
 
 ```ts
 const ids = rootid({ prime: '16121783', root: '13636361' }); // from createConfig({ length: 4 })
 
-ids.encode(1041); // 'Vzg4'  ->  order/Vzg4
-ids.encode(1042); // 'ipZC'  ->  order/ipZC
-ids.encode(1043); // 'a1vu'  ->  order/a1vu
-ids.capacity; // 16121781n: room for every order the business will ever have
+ids.encode(1041); // 'Vzg4'  ->  invoice/Vzg4
+ids.encode(1042); // 'ipZC'  ->  invoice/ipZC
+ids.encode(1043); // 'a1vu'  ->  invoice/a1vu
+ids.capacity; // 16121781n: room for every invoice the business will ever issue
 ```
 
-Orders come in one after another, and their IDs land all over the range:
+Invoices are issued one after another, and their IDs land all over the range:
 
-![The first 600 order numbers of the shop and their IDs, scattered over the whole range](images/scatter.svg)
+![The first 600 invoice numbers of the business and their IDs, scattered over the whole range](images/scatter.svg)
 
 ## Install
 
@@ -91,11 +93,11 @@ rootid({ prime: 1019n, root: 2n }); // bigints
 
 rootid is uncrackable while two things hold: the prime and the root are private, and the attacker does not know the sequence, meaning which inputs stand behind the outputs he sees. Then nobody can tell the input from an output, at any size. An output fits countless combinations of prime, root and input, and there is nothing to check a guess against.
 
-The sequence is the weak spot. Someone who has about six IDs made one after another can compute the prime and the root from them. Then he finds small counters by trying 1, 2, 3... and predicts the next IDs. A longer ID does not stop this. And a customer can make such a sequence himself, by placing six orders in a row.
+The sequence is the weak spot. Someone who has about six IDs made one after another can compute the prime and the root from them. Then he finds small counters by trying 1, 2, 3... and predicts the next IDs. A longer ID does not stop this. It matters when a visitor can create records himself, one after another: six orders placed in a row are such a sequence. Invoices, which the business issues, are safe from it.
 
 [test/limits.test.ts](test/limits.test.ts) runs this attack, and shows that IDs that are not neighbours give nothing away.
 
-So rootid fits order numbers, short links and public record IDs. For passwords, tokens and anything that grants access, use random bytes.
+So rootid fits invoices, product pages, client records and other things the business itself creates. For passwords, tokens and anything that grants access, use random bytes.
 
 ## Break it yourself
 

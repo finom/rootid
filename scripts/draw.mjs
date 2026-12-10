@@ -6,7 +6,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { rootid } from '../dist/index.js';
 
-// The shop of the README: 4 characters, about 10 million orders expected.
+// The business of the README: 4 characters, about 10 million invoices expected.
 const ids = rootid({ prime: '16121783', root: '13636361' });
 const COUNT = 600;
 
@@ -24,11 +24,11 @@ const text = (x, y, s, { size = 16, fill = C.text, weight = 400, anchor = 'start
 const share = (counter) => Number(ids.convert(counter)) / Number(ids.prime);
 
 let body =
-  text(40, 52, 'Order numbers in, scattered IDs out', { size: 26, weight: 700 }) +
+  text(40, 52, 'Invoice numbers in, scattered IDs out', { size: 26, weight: 700 }) +
   text(
     40,
     80,
-    `The first ${COUNT} orders of the shop. No ID repeats before all ${Math.floor(Number(ids.capacity) / 1e6)} million are used.`,
+    `The first ${COUNT} invoices of the business. No ID repeats before all ${Math.floor(Number(ids.capacity) / 1e6)} million are used.`,
     {
       size: 16,
       fill: C.dim,
@@ -38,7 +38,7 @@ let body =
 // the list
 const listX = 40;
 body += `<rect x="${listX}" y="112" width="250" height="${H - 152}" rx="12" fill="${C.panel}"/>`;
-body += text(listX + 24, 146, 'order', { size: 13, fill: C.dim });
+body += text(listX + 24, 146, 'invoice', { size: 13, fill: C.dim });
 body += text(listX + 226, 146, 'ID', { size: 13, fill: C.dim, anchor: 'end' });
 for (let row = 0; row < 10; row += 1) {
   const y = 180 + row * 30;
@@ -60,7 +60,7 @@ for (const counter of [1, 100, 200, 300, 400, 500, 600]) {
   body += `<line x1="${X(counter)}" x2="${X(counter)}" y1="${plot.bottom}" y2="${plot.bottom + 6}" stroke="${C.dim}" stroke-width="1"/>`;
   body += text(X(counter), plot.bottom + 26, counter, { size: 14, fill: C.dim, anchor: 'middle' });
 }
-body += text((plot.left + plot.right) / 2, plot.bottom + 54, 'order number', {
+body += text((plot.left + plot.right) / 2, plot.bottom + 54, 'invoice number', {
   size: 15,
   fill: C.dim,
   anchor: 'middle',
@@ -68,14 +68,14 @@ body += text((plot.left + plot.right) / 2, plot.bottom + 54, 'order number', {
 body += text(
   plot.left,
   plot.top - 16,
-  'each dot is one order, placed by the value of its ID between the lowest and the highest ID',
+  'each dot is one invoice, placed by the value of its ID between the lowest and the highest ID',
   { size: 14, fill: C.dim }
 );
 for (let counter = 1; counter <= COUNT; counter += 1) {
   body += `<circle cx="${X(counter).toFixed(1)}" cy="${Y(share(counter)).toFixed(1)}" r="2.6" fill="${C.mark}"/>`;
 }
 
-const title = `The first ${COUNT} order numbers of the shop and their IDs: the IDs are scattered over the whole range.`;
+const title = `The first ${COUNT} invoice numbers of the business and their IDs: the IDs are scattered over the whole range.`;
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(title)}">
 <title>${esc(title)}</title>
 <rect width="${W}" height="${H}" rx="18" fill="${C.surface}"/>
@@ -86,9 +86,9 @@ mkdirSync(new URL('../images/', import.meta.url), { recursive: true });
 writeFileSync(new URL('../images/scatter.svg', import.meta.url), svg);
 console.log('images/scatter.svg');
 
-// ---------- the order example ----------
+// ---------- the invoice example ----------
 {
-  const orders = rootid({ prime: '16121783', root: '13636361' });
+  const invoices = rootid({ prime: '16121783', root: '13636361' });
   const numbers = [1041, 1042, 1043];
   const HEIGHT = 500;
   const EXPECTED = 10_000_000;
@@ -105,42 +105,42 @@ console.log('images/scatter.svg');
       .join('');
 
   let picture =
-    text(40, 52, 'The same three orders, three ways to number them', { size: 26, weight: 700 }) +
-    text(40, 80, 'A shop that expects about 10 million orders in its lifetime.', { size: 16, fill: C.dim }) +
+    text(40, 52, 'The same three invoices, three ways to number them', { size: 26, weight: 700 }) +
+    text(40, 80, 'A business that expects about 10 million invoices in its lifetime.', { size: 16, fill: C.dim }) +
     band(
       112,
       'A counter',
-      numbers.map((n) => `order/${n}`),
+      numbers.map((n) => `invoice/${n}`),
       'short, but anyone sees the count and the next link',
       false
     ) +
-    band(208, 'A UUID', ['order/7c9e6679-7425-40de-944b-e07fc1f90ae7'], 'hides the count, 36 characters', false) +
+    band(208, 'A UUID', ['invoice/7c9e6679-7425-40de-944b-e07fc1f90ae7'], 'hides the count, 36 characters', false) +
     band(
       304,
       'rootid',
-      numbers.map((n) => `order/${orders.encode(n)}`),
+      numbers.map((n) => `invoice/${invoices.encode(n)}`),
       'hides the count, 4 characters',
       true
     );
 
   // how much of the 4-character range the business will use
   const bar = { x: 40, y: 432, width: W - 80, height: 14 };
-  const used = (EXPECTED / Number(orders.capacity)) * bar.width;
+  const used = (EXPECTED / Number(invoices.capacity)) * bar.width;
   picture +=
     text(
       40,
       420,
-      `4 characters hold ${millions(orders.capacity)} orders. The 10 million the shop expects fit with room to spare.`,
+      `4 characters hold ${millions(invoices.capacity)} invoices. The 10 million the business expects fit with room to spare.`,
       { size: 15 }
     ) +
     `<rect x="${bar.x}" y="${bar.y}" width="${bar.width}" height="${bar.height}" rx="4" fill="${C.panel}"/>` +
     `<rect x="${bar.x}" y="${bar.y}" width="${used.toFixed(1)}" height="${bar.height}" rx="4" fill="${C.mark}"/>` +
     text(bar.x + used, bar.y + 34, '10 million', { size: 13, fill: C.dim, anchor: 'end' }) +
-    text(bar.x + bar.width, bar.y + 34, millions(orders.capacity), { size: 13, fill: C.dim, anchor: 'end' });
+    text(bar.x + bar.width, bar.y + 34, millions(invoices.capacity), { size: 13, fill: C.dim, anchor: 'end' });
 
-  const label = `Three orders numbered by a counter, by a UUID and by rootid. rootid hides the count in 4 characters, and 4 characters hold ${millions(orders.capacity)} orders.`;
+  const label = `Three invoices numbered by a counter, by a UUID and by rootid. rootid hides the count in 4 characters, and 4 characters hold ${millions(invoices.capacity)} invoices.`;
   writeFileSync(
-    new URL('../images/orders.svg', import.meta.url),
+    new URL('../images/invoices.svg', import.meta.url),
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${HEIGHT}" width="${W}" height="${HEIGHT}" role="img" aria-label="${esc(label)}">
 <title>${esc(label)}</title>
 <rect width="${W}" height="${HEIGHT}" rx="18" fill="${C.surface}"/>
@@ -148,5 +148,5 @@ ${picture}
 </svg>
 `
   );
-  console.log('images/orders.svg');
+  console.log('images/invoices.svg');
 }

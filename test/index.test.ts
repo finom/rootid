@@ -28,7 +28,7 @@ test('a stored config keeps giving the same outputs', () => {
   assert.equal(rootid({ prime: 67484402039n, root: 63782339382n }).encode(3), 'JyWP58');
 });
 
-test('the order example of the README', () => {
+test('the invoice example of the README', () => {
   const ids = rootid({ prime: '16121783', root: '13636361' });
   assert.equal(ids.length, 4);
   assert.equal(ids.capacity, 16121781n);
