@@ -1,7 +1,7 @@
 {
   "name": "rootid",
   "version": "0.0.0",
-  "description": "Turn 1, 2, 3... into short random-looking IDs that never repeat. Reversible, zero dependencies.",
+  "description": "A number in, another number out, never the same one twice. Short random-looking IDs from a counter; as hard to reverse as the prime is big.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -35,12 +35,12 @@
     "short-id",
     "unique-id",
     "url-shortener",
-    "obfuscation",
     "permutation",
     "primitive-root",
     "discrete-logarithm",
-    "hashids",
-    "sqids"
+    "safe-prime",
+    "pollard-rho",
+    "number-theory"
   ],
   "author": "Andrey Gubanov",
   "license": "MIT",

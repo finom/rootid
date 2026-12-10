@@ -10,4 +10,4 @@ Report privately through GitHub's [security advisory form](https://github.com/fi
 
 The package has no runtime dependencies and performs no I/O.
 
-rootid IDs are not secrets. Anyone who sees a few IDs in a row can work out the rest, and that is by design, not a vulnerability. Do not use them as passwords, tokens or access keys.
+Two things are known and documented in the README, so they are not vulnerabilities: a small prime can be searched through (`crack` does it), and someone who sees several outputs in a row can compute the next ones. Do not use rootid outputs as passwords, tokens or access keys.

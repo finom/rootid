@@ -1,11 +1,12 @@
-// rootid: short IDs that look random and never repeat, made from a plain counter.
+// rootid: a number in, another number out, and no two inputs give the same output.
 //
-// The ID of counter n is g^(n + 1) mod p, written in the alphabet. p is a prime and g is a primitive root of p,
-// so the powers of g walk through every number from 1 to p - 1 exactly once. The number 1 itself is left out,
-// because it would make the ID "AAAAAB".
+// The output of counter n is g^(n + 1) mod p. p is a prime and g is a primitive root of p, so the powers
+// of g walk through every number from 1 to p - 1 exactly once. The number 1 itself is left out.
 //
-// Going back from an ID to its counter is a discrete logarithm. It is fast here because p is chosen so
-// that p - 1 has only small prime factors (the Pohlig-Hellman algorithm with baby-step giant-step).
+// Going back from an output to its counter is the discrete logarithm problem. p is always a strong prime,
+// p = 2q + 1 with q prime, so the only way back is a search whose length grows with the size of p.
+
+import { STANDARD_PRIMES } from './standard-primes.js';
 
 /** The default alphabet: base64url, safe in links and file names. */
 export const BASE64URL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
@@ -13,43 +14,76 @@ export const BASE64URL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz01
 /** Letters and digits only. */
 export const BASE62 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 
-export interface ConfigOptions {
-  /** How many characters every ID has. Default 6. */
-  length?: number;
-  /** The characters IDs are written in, each one once. Default {@link BASE64URL}. */
+/** The two numbers everything is made from. Make them once with {@link createConfig} and store them. */
+export interface Config {
+  /** A strong prime p, in decimal: (p - 1) / 2 is a prime too. */
+  prime: string | bigint;
+  /** A primitive root of the prime, in decimal. */
+  root: string | bigint;
+  /** The characters `encode` writes in, each one once. Default {@link BASE64URL}. */
   alphabet?: string;
 }
 
-export interface RootId {
-  /** The ID of a counter from 0 to `capacity - 1`. The same counter always gives the same ID. */
-  encode(counter: number | bigint): string;
-  /** The counter of an ID, or `null` when the string is not an ID of this config. */
-  decode(id: string): number | null;
-  /** Like `decode`, for configs that hold more IDs than `Number.MAX_SAFE_INTEGER`. */
-  decodeBigInt(id: string): bigint | null;
-  /** How many characters every ID has. */
-  readonly length: number;
-  /** How many different IDs the config holds. */
-  readonly capacity: bigint;
-  /** The characters IDs are written in. */
-  readonly alphabet: string;
+export interface ConfigOptions {
+  /** The size as text: how many characters `encode` gives. Default 6. */
+  length?: number;
+  /** The size as a number: how many bits the prime has. Use this or `length`, not both. */
+  bits?: number;
+  /** The characters `encode` writes in, each one once. Default {@link BASE64URL}. */
+  alphabet?: string;
 }
 
-const PREFIX = 'rootid1';
-// Every prime factor of p - 1 is below this, so decoding needs at most 256 steps per factor.
-const SMOOTH_BOUND = 65536;
-const MIN_IDS = 256n;
-const MAX_LENGTH = 64;
+export interface CrackResult {
+  /** The counter that gives the output, or `null` when the time ran out. */
+  counter: bigint | null;
+  /** How many steps the search made. */
+  steps: number;
+  seconds: number;
+}
+
+export interface Estimate {
+  /** `search`: Pollard's rho, the method `crack` runs. `sieve`: the number field sieve, for large primes. */
+  method: 'search' | 'sieve';
+  /** Time on one core of this computer. `Infinity` when the number does not fit. */
+  seconds: number;
+  /** The same in words, for example "3 minutes" or "150,000 lives of the universe". */
+  text: string;
+}
+
+export interface RootId {
+  /** The output of a counter from 0 to `capacity - 1`, as a number from 2 to `prime - 1`. */
+  convert(counter: number | bigint): bigint;
+  /** The same output written in the alphabet, always `length` characters. */
+  encode(counter: number | bigint): string;
+  /** Tries to find the counter of an output, the way an attacker would. Stops after `maxSeconds` (default 10). */
+  crack(output: string | bigint, options?: { maxSeconds?: number }): CrackResult;
+  /** How long `crack` and better attacks would take for this prime. A rough figure. */
+  estimate(): Estimate;
+  /** How many characters `encode` gives. */
+  readonly length: number;
+  /** How many different outputs there are: `prime - 2`. */
+  readonly capacity: bigint;
+  /** How many bits the prime has. */
+  readonly bits: number;
+  readonly alphabet: string;
+  readonly prime: bigint;
+  readonly root: bigint;
+}
+
+const MAX_LENGTH = 1024;
+const MAX_BITS = 8192;
+const MIN_BITS = 8;
 
 let smallPrimes: number[] | undefined;
 const primes = (): number[] => {
   if (!smallPrimes) {
-    const composite = new Uint8Array(SMOOTH_BOUND);
+    const limit = 65536;
+    const composite = new Uint8Array(limit);
     smallPrimes = [];
-    for (let n = 2; n < SMOOTH_BOUND; n += 1) {
+    for (let n = 2; n < limit; n += 1) {
       if (composite[n]) continue;
       smallPrimes.push(n);
-      for (let multiple = n * n; multiple < SMOOTH_BOUND; multiple += n) composite[multiple] = 1;
+      for (let multiple = n * n; multiple < limit; multiple += n) composite[multiple] = 1;
     }
   }
   return smallPrimes;
@@ -66,7 +100,7 @@ const powMod = (base: bigint, exponent: bigint, modulus: bigint): bigint => {
 };
 
 const invMod = (value: bigint, modulus: bigint): bigint => {
-  let [a, b, x, y] = [value % modulus, modulus, 1n, 0n];
+  let [a, b, x, y] = [((value % modulus) + modulus) % modulus, modulus, 1n, 0n];
   while (b > 0n) {
     const quotient = a / b;
     [a, b] = [b, a - quotient * b];
@@ -89,8 +123,8 @@ const randomBelow = (limit: bigint): bigint => {
   }
 };
 
-/** Miller-Rabin with random bases. A composite passes with a chance below 4^-32. */
-const isProbablePrime = (n: bigint): boolean => {
+/** Trial division, then Miller-Rabin with random bases. A composite passes with a chance below 4^-rounds. */
+const isProbablePrime = (n: bigint, rounds: number): boolean => {
   if (n < 2n) return false;
   for (const prime of primes()) {
     const q = BigInt(prime);
@@ -103,40 +137,46 @@ const isProbablePrime = (n: bigint): boolean => {
     odd >>= 1n;
     twos += 1;
   }
-  rounds: for (let round = 0; round < 32; round += 1) {
+  witness: for (let round = 0; round < rounds; round += 1) {
     let x = powMod(2n + randomBelow(n - 3n), odd, n);
     if (x === 1n || x === n - 1n) continue;
     for (let i = 1; i < twos; i += 1) {
       x = (x * x) % n;
-      if (x === n - 1n) continue rounds;
+      if (x === n - 1n) continue witness;
     }
     return false;
   }
   return true;
 };
 
-/** The prime factors of `n` with their powers, or `null` when a factor is not below the bound. */
-const factorSmooth = (n: bigint): Map<number, number> | null => {
-  const factors = new Map<number, number>();
-  let rest = n;
-  for (const prime of primes()) {
-    const q = BigInt(prime);
-    if (q * q > rest) break;
-    while (rest % q === 0n) {
-      rest /= q;
-      factors.set(prime, (factors.get(prime) ?? 0) + 1);
-    }
+/** True when q and 2q + 1 are both prime. Cheap checks come first, because nearly every q fails. */
+const makesStrongPrime = (q: bigint): boolean => {
+  const p = 2n * q + 1n;
+  for (let i = 0; i < 300; i += 1) {
+    const small = BigInt(primes()[i] ?? 2);
+    if (small * small > q) break;
+    if (q % small === 0n || p % small === 0n) return false;
   }
-  if (rest >= BigInt(SMOOTH_BOUND)) return null;
-  if (rest > 1n) factors.set(Number(rest), (factors.get(Number(rest)) ?? 0) + 1);
-  return factors;
+  return isProbablePrime(q, 1) && isProbablePrime(p, 1) && isProbablePrime(q, 32) && isProbablePrime(p, 32);
 };
 
-/** True when the powers of `g` reach every number from 1 to p - 1. For a composite `p` this is never true. */
-const isPrimitiveRoot = (g: bigint, p: bigint, factors: Map<number, number>): boolean => {
-  if (powMod(g, p - 1n, p) !== 1n) return false;
-  for (const q of factors.keys()) if (powMod(g, (p - 1n) / BigInt(q), p) === 1n) return false;
-  return true;
+/** A random strong prime p with low <= p < high. */
+const findStrongPrime = (low: bigint, high: bigint): bigint => {
+  const first = low / 2n; // the smallest q with 2q + 1 >= low
+  const candidates = (high - 2n) / 2n - first + 1n; // q runs up to the largest one with 2q + 1 < high
+  if (candidates >= 65536n) {
+    for (;;) {
+      const q = first + randomBelow(candidates);
+      if (makesStrongPrime(q)) return 2n * q + 1n;
+    }
+  }
+  // A narrow range may hold no strong prime at all, so every q is tried once, from a random start.
+  const start = candidates > 0n ? randomBelow(candidates) : 0n;
+  for (let i = 0n; i < candidates; i += 1n) {
+    const q = first + ((start + i) % candidates);
+    if (q >= 3n && makesStrongPrime(q)) return 2n * q + 1n;
+  }
+  throw new RangeError('rootid: there is no strong prime of this size; use a longer length or more bits');
 };
 
 const checkAlphabet = (alphabet: unknown): string => {
@@ -153,191 +193,228 @@ const checkAlphabet = (alphabet: unknown): string => {
 };
 
 /**
- * Makes a config: a random prime and one of its primitive roots, as one string.
- * Call it once and store the string. The same config always gives the same IDs.
+ * Makes the two numbers: a random strong prime and a random primitive root of it.
+ * Call it once and store the result. The same config always gives the same outputs.
+ *
+ * For 2048, 3072 and 4096 bits the prime is the standard one of RFC 3526 and only the root is random.
  */
-export const createConfig = ({ length = 6, alphabet = BASE64URL }: ConfigOptions = {}): string => {
+export const createConfig = ({ length, bits, alphabet = BASE64URL }: ConfigOptions = {}): Config => {
   checkAlphabet(alphabet);
-  if (!Number.isInteger(length) || length < 1 || length > MAX_LENGTH) {
-    throw new RangeError(`rootid: length must be a whole number from 1 to ${MAX_LENGTH}`);
+  if (length !== undefined && bits !== undefined) throw new TypeError('rootid: pass length or bits, not both');
+  let p: bigint;
+  if (bits !== undefined) {
+    if (!Number.isInteger(bits) || bits < MIN_BITS || bits > MAX_BITS) {
+      throw new RangeError(`rootid: bits must be a whole number from ${MIN_BITS} to ${MAX_BITS}`);
+    }
+    p = STANDARD_PRIMES.get(bits) ?? findStrongPrime(1n << BigInt(bits - 1), 1n << BigInt(bits));
+  } else {
+    const size = length ?? 6;
+    if (!Number.isInteger(size) || size < 1 || size > MAX_LENGTH) {
+      throw new RangeError(`rootid: length must be a whole number from 1 to ${MAX_LENGTH}`);
+    }
+    // The outputs are the numbers below top; the prime is taken from its highest eighth.
+    const top = BigInt(alphabet.length) ** BigInt(size);
+    p = findStrongPrime(top - top / 8n + 1n, top);
   }
-  // IDs are the numbers below top; the prime is taken from its highest eighth.
-  const top = BigInt(alphabet.length) ** BigInt(length);
-  if (top < MIN_IDS) {
-    throw new RangeError(`rootid: ${length} characters of this alphabet give fewer than ${MIN_IDS} IDs; use more`);
-  }
-  const lowest = top - top / 8n;
-  const usable = primes().filter((prime) => BigInt(prime) * 2n < top);
-
+  // Half of all numbers are primitive roots of a strong prime: those whose power q is -1.
+  const q = (p - 1n) / 2n;
   for (;;) {
-    // p - 1 is built as a product of random small primes, so its factors are known and small.
-    let product = 2n;
-    for (;;) {
-      const next = product * BigInt(usable[Number(randomBelow(BigInt(usable.length)))] ?? 2);
-      if (next >= top) break;
-      product = next;
-    }
-    // One more prime, the largest that fits, brings the product close to top.
-    const room = Number((top - 1n) / product);
-    for (let fill = room; fill >= 2; fill -= 1) {
-      if (isProbablePrime(BigInt(fill))) {
-        product *= BigInt(fill);
-        break;
-      }
-    }
-    const p = product + 1n;
-    if (p <= lowest || !isProbablePrime(p)) continue;
-
-    const factors = factorSmooth(p - 1n) as Map<number, number>;
-    for (;;) {
-      const g = 2n + randomBelow(p - 3n);
-      if (!isPrimitiveRoot(g, p, factors)) continue;
-      const config = `${PREFIX}.${p.toString(36)}.${g.toString(36)}`;
-      return alphabet === BASE64URL ? config : `${config}.${alphabet}`;
-    }
+    const g = 2n + randomBelow(p - 3n);
+    if (powMod(g, q, p) !== p - 1n) continue;
+    const config = { prime: p.toString(), root: g.toString() };
+    return alphabet === BASE64URL ? config : { ...config, alphabet };
   }
 };
 
-const parseBase36 = (text: string): bigint | null => {
-  if (!/^[0-9a-z]{1,400}$/.test(text)) return null;
-  let value = 0n;
-  for (const char of text) value = value * 36n + BigInt(Number.parseInt(char, 36));
-  return value;
+const parseNumber = (value: unknown): bigint | null => {
+  if (typeof value === 'bigint') return value;
+  return typeof value === 'string' && /^[0-9]{1,3000}$/.test(value) ? BigInt(value) : null;
 };
 
-interface Subgroup {
-  /** The prime power q^e that divides p - 1. */
-  modulus: bigint;
-  q: bigint;
-  e: number;
-  /** (p - 1) / q^e */
-  cofactor: bigint;
-  /** The inverse of g^cofactor. */
-  inverse: bigint;
-  /** Baby steps: gamma^j -> j for j below `steps`, where gamma = g^((p - 1) / q) has order q. */
-  baby: Map<bigint, number>;
-  steps: number;
-  /** gamma^(-steps) */
-  giant: bigint;
-  /** The Chinese remainder coefficient of this modulus. */
-  weight: bigint;
-}
+/** The natural logarithm of a positive bigint of any size. */
+const ln = (value: bigint): number => {
+  const shift = Math.max(0, value.toString(2).length - 52);
+  return Math.log(Number(value >> BigInt(shift))) + shift * Math.LN2;
+};
 
-/** Reads a config made by {@link createConfig} and returns the encoder and decoder for it. */
-export const rootid = (config: string): RootId => {
-  const invalid = (why: string) => new TypeError(`rootid: invalid config (${why}). Make one with createConfig()`);
-  if (typeof config !== 'string') throw invalid('not a string');
-  const [prefix, primeText, rootText, ...alphabetParts] = config.split('.');
-  if (prefix !== PREFIX) throw invalid(`it must start with "${PREFIX}."`);
-  const p = parseBase36(primeText ?? '');
-  const g = parseBase36(rootText ?? '');
-  if (p === null || g === null) throw invalid('the prime or the root is not readable');
-  const alphabet = alphabetParts.length ? checkAlphabet(alphabetParts.join('.')) : BASE64URL;
-  if (p < 5n || g < 2n || g > p - 2n) throw invalid('the prime or the root is out of range');
-  const factors = factorSmooth(p - 1n);
-  if (!factors) throw invalid('the prime is not of the kind createConfig() makes');
-  // A primitive root exists only for a prime, so this one check proves both numbers.
-  if (!isPrimitiveRoot(g, p, factors)) throw invalid('the root is not a primitive root of the prime');
+const UNIVERSE_YEARS = 13.8e9;
+const YEAR_SECONDS = 31_557_600;
+// The largest discrete logarithm computed for a well-chosen prime: 240 digits, about 3,200 core-years (2019).
+const RECORD_LN_PRIME = 239 * Math.LN10 + Math.log(1.2462);
+const RECORD_LN_SECONDS = Math.log(3200 * YEAR_SECONDS);
+const sieveExponent = (lnPrime: number) => 1.923 * Math.cbrt(lnPrime) * Math.log(lnPrime) ** (2 / 3);
+
+const amount = (n: number, one: string, many: string) => {
+  // two significant digits: these are rough figures
+  const rounded = Number(n.toPrecision(2));
+  return `${rounded.toLocaleString('en-US')} ${rounded === 1 ? one : many}`;
+};
+
+const inWords = (lnSeconds: number): string => {
+  const log10Lives = (lnSeconds - Math.log(YEAR_SECONDS * UNIVERSE_YEARS)) / Math.LN10;
+  if (log10Lives >= 9) return `10^${Math.round(log10Lives)} lives of the universe`;
+  if (log10Lives >= 0) return amount(10 ** log10Lives, 'life of the universe', 'lives of the universe');
+  const seconds = Math.exp(lnSeconds);
+  if (seconds < 1) return 'under a second';
+  if (seconds < 120) return amount(seconds, 'second', 'seconds');
+  if (seconds < 7200) return amount(seconds / 60, 'minute', 'minutes');
+  if (seconds < 172_800) return amount(seconds / 3600, 'hour', 'hours');
+  if (seconds < 2 * YEAR_SECONDS) return amount(seconds / 86_400, 'day', 'days');
+  return amount(seconds / YEAR_SECONDS, 'year', 'years');
+};
+
+/** Checks a config and returns the converter for it. */
+export const rootid = (config: Config): RootId => {
+  const invalid = (why: string) => new TypeError(`rootid: invalid config: ${why}`);
+  if (typeof config !== 'object' || config === null) throw invalid('it must be an object { prime, root }');
+  const p = parseNumber(config.prime);
+  const g = parseNumber(config.root);
+  if (p === null || g === null) throw invalid('prime and root must be whole numbers, as decimal strings or bigints');
+  const alphabet = config.alphabet === undefined ? BASE64URL : checkAlphabet(config.alphabet);
+  if (p < 7n || (p & 1n) === 0n) throw invalid('the prime is too small or even');
+  const q = (p - 1n) / 2n;
+  // The standard primes are known to be strong; any other pair of numbers is tested.
+  if (![...STANDARD_PRIMES.values()].includes(p) && !(isProbablePrime(q, 8) && isProbablePrime(p, 8))) {
+    throw invalid('the prime must be a strong prime: p and (p - 1) / 2 are both prime');
+  }
+  if (g < 2n || g > p - 2n || powMod(g, q, p) !== p - 1n) {
+    throw invalid('the root is not a primitive root of the prime, so outputs would repeat');
+  }
 
   const base = BigInt(alphabet.length);
   let length = 1;
   for (let reach = base; reach < p; reach *= base) length += 1;
-  const order = p - 1n;
-  const capacity = order - 1n;
+  const capacity = p - 2n;
   const digitOf = new Map([...alphabet].map((char, index) => [char, BigInt(index)]));
 
-  const subgroups: Subgroup[] = [...factors].map(([prime, e]) => {
-    const q = BigInt(prime);
-    const modulus = q ** BigInt(e);
-    const cofactor = order / modulus;
-    const gamma = powMod(g, order / q, p);
-    const steps = Math.ceil(Math.sqrt(prime));
-    const baby = new Map<bigint, number>();
-    for (let j = 0, value = 1n; j < steps; j += 1, value = (value * gamma) % p) baby.set(value, j);
-    return {
-      modulus,
-      q,
-      e,
-      cofactor,
-      inverse: invMod(powMod(g, cofactor, p), p),
-      baby,
-      steps,
-      giant: invMod(powMod(gamma, BigInt(steps), p), p),
-      weight: cofactor * invMod(cofactor, modulus),
-    };
-  });
-
-  /** The discrete logarithm of `value` to the base g: Pohlig-Hellman. */
-  const logarithm = (value: bigint): bigint => {
-    let sum = 0n;
-    for (const { modulus, q, e, cofactor, inverse, baby, steps, giant, weight } of subgroups) {
-      // The answer modulo q^e, found one base-q digit at a time.
-      let rest = powMod(value, cofactor, p);
-      let partial = 0n;
-      let place = 1n;
-      for (let digit = 0; digit < e; digit += 1) {
-        let probe = powMod(rest, modulus / (place * q), p);
-        let found = -1;
-        for (let i = 0; i <= steps; i += 1) {
-          const j = baby.get(probe);
-          if (j !== undefined) {
-            found = i * steps + j;
-            break;
-          }
-          probe = (probe * giant) % p;
-        }
-        if (found < 0) throw new Error('rootid: internal error, no logarithm found');
-        partial += BigInt(found) * place;
-        rest = (rest * powMod(inverse, BigInt(found) * place, p)) % p;
-        place *= q;
-      }
-      sum += partial * weight;
+  const convert = (counter: number | bigint): bigint => {
+    if (typeof counter === 'number' ? !Number.isSafeInteger(counter) : typeof counter !== 'bigint') {
+      throw new TypeError('rootid: the counter must be a whole number or a bigint');
     }
-    return sum % order;
+    const n = BigInt(counter);
+    if (n < 0n || n >= capacity) {
+      throw new RangeError(
+        `rootid: the counter must be from 0 to ${capacity - 1n}; this config has ${capacity} outputs`
+      );
+    }
+    return powMod(g, n + 1n, p);
   };
 
-  const decodeBigInt = (id: string): bigint | null => {
-    if (typeof id !== 'string' || id.length !== length) return null;
+  const toNumber = (output: string | bigint): bigint => {
+    const notOutput = () => new RangeError('rootid: this is not an output of this config');
     let value = 0n;
-    for (const char of id) {
-      const digit = digitOf.get(char);
-      if (digit === undefined) return null;
-      value = value * base + digit;
+    if (typeof output === 'bigint') {
+      value = output;
+    } else if (typeof output === 'string') {
+      if (output.length !== length) throw notOutput();
+      for (const char of output) {
+        const digit = digitOf.get(char);
+        if (digit === undefined) throw notOutput();
+        value = value * base + digit;
+      }
+    } else {
+      throw new TypeError('rootid: an output is a string from encode() or a bigint from convert()');
     }
-    // 0 and 1 are not IDs: no power of g is 0, and 1 is the power that is left out.
-    return value < 2n || value >= p ? null : logarithm(value) - 1n;
+    if (value < 2n || value >= p) throw notOutput();
+    return value;
+  };
+
+  // Every output is g^e with e from 1 to 2q - 1. The lowest bit of e shows in y^q; the rest is a
+  // logarithm in the group of order q that g^2 makes.
+  const square = (g * g) % p;
+  const inverseRoot = invMod(g, p);
+  type State = [x: bigint, a: bigint, c: bigint];
+  // Pollard's rho: x = square^a * target^c walks until it meets itself.
+  const walk =
+    (target: bigint) =>
+    ([x, a, c]: State): State => {
+      const kind = x % 3n;
+      if (kind === 0n) return [(x * square) % p, (a + 1n) % q, c];
+      if (kind === 1n) return [(x * target) % p, a, (c + 1n) % q];
+      return [(x * x) % p, (2n * a) % q, (2n * c) % q];
+    };
+
+  const crack = (output: string | bigint, { maxSeconds = 10 }: { maxSeconds?: number } = {}): CrackResult => {
+    const y = toNumber(output);
+    const started = performance.now();
+    const elapsed = () => (performance.now() - started) / 1000;
+    const odd = powMod(y, q, p) === 1n ? 0n : 1n;
+    const target = odd ? (y * inverseRoot) % p : y;
+    const done = (half: bigint | null, steps: number): CrackResult => ({
+      counter: half === null ? null : 2n * half + odd - 1n,
+      steps,
+      seconds: elapsed(),
+    });
+    if (target === 1n) return done(0n, 0);
+
+    if (q < 4096n) {
+      // A group this small is simply walked through.
+      let power = 1n;
+      for (let half = 0; ; half += 1) {
+        if (power === target) return done(BigInt(half), half);
+        power = (power * square) % p;
+      }
+    }
+
+    const step = walk(target);
+    let steps = 0;
+    for (;;) {
+      const [a0, c0] = [randomBelow(q), randomBelow(q)];
+      let slow: State = [(powMod(square, a0, p) * powMod(target, c0, p)) % p, a0, c0];
+      let fast = slow;
+      do {
+        slow = step(slow);
+        fast = step(step(fast));
+        steps += 1;
+        if ((steps & 4095) === 0 && elapsed() > maxSeconds) return done(null, steps);
+      } while (slow[0] !== fast[0]);
+      const difference = (((fast[2] - slow[2]) % q) + q) % q;
+      if (difference === 0n) continue; // a useless meeting; walk again from another start
+      const half = (((((slow[1] - fast[1]) % q) + q) % q) * invMod(difference, q)) % q;
+      if (powMod(square, half, p) === target) return done(half, steps);
+    }
+  };
+
+  const estimate = (): Estimate => {
+    // The speed of this computer: crack() itself runs on random outputs for a moment.
+    let [steps, seconds, finished] = [0, 0, 0];
+    const started = performance.now();
+    do {
+      const run = crack(2n + randomBelow(p - 3n), { maxSeconds: 0.02 });
+      steps += run.steps;
+      seconds += run.seconds;
+      if (run.counter !== null) finished += 1;
+    } while (performance.now() - started < 20);
+    // A small prime is cracked several times within that moment, and the mean time is the answer.
+    // For a larger one the search needs about 1.4 * sqrt(q) steps (measured over many runs).
+    const lnSearch =
+      finished >= 3
+        ? Math.log(Math.max(seconds, 1e-9) / finished)
+        : Math.log(1.4) + ln(q) / 2 + Math.log(seconds / Math.max(steps, 1));
+    // The sieve is scaled from the record. Far below the record the formula is too kind, so it never says under an hour.
+    const lnSieve = Math.max(Math.log(3600), RECORD_LN_SECONDS + sieveExponent(ln(p)) - sieveExponent(RECORD_LN_PRIME));
+    const lnSeconds = Math.min(lnSearch, lnSieve);
+    return { method: lnSearch <= lnSieve ? 'search' : 'sieve', seconds: Math.exp(lnSeconds), text: inWords(lnSeconds) };
   };
 
   return {
+    convert,
     encode(counter) {
-      if (typeof counter === 'number' ? !Number.isSafeInteger(counter) : typeof counter !== 'bigint') {
-        throw new TypeError('rootid: the counter must be a whole number or a bigint');
-      }
-      const n = BigInt(counter);
-      if (n < 0n || n >= capacity) {
-        throw new RangeError(
-          `rootid: the counter must be from 0 to ${capacity - 1n}; this config holds ${capacity} IDs`
-        );
-      }
-      let value = powMod(g, n + 1n, p);
-      let id = '';
+      let value = convert(counter);
+      let text = '';
       for (let i = 0; i < length; i += 1) {
-        id = alphabet[Number(value % base)] + id;
+        text = alphabet[Number(value % base)] + text;
         value /= base;
       }
-      return id;
+      return text;
     },
-    decode(id) {
-      const counter = decodeBigInt(id);
-      if (counter === null) return null;
-      if (counter > BigInt(Number.MAX_SAFE_INTEGER)) {
-        throw new RangeError('rootid: this counter does not fit a number; use decodeBigInt()');
-      }
-      return Number(counter);
-    },
-    decodeBigInt,
+    crack,
+    estimate,
     length,
     capacity,
+    bits: p.toString(2).length,
     alphabet,
+    prime: p,
+    root: g,
   };
 };

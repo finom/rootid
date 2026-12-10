@@ -6,7 +6,7 @@
 - Formatting and lint rules come from [biome.json](./biome.json). Run `npm run lint:fix` before opening a pull request.
 - TypeScript runs in `strict` mode. New code type-checks without suppressions.
 - Every change in behaviour ships with a test in `test/`.
-- A config string made by one version must keep giving the same IDs in every later version. A change that breaks this needs a new config prefix.
+- The same `{ prime, root }` must keep giving the same outputs in every later version.
 - Changes that affect users are recorded in [CHANGELOG.md](./CHANGELOG.md).
 - Commit messages are short and plain, like the existing history.
 

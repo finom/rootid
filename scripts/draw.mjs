@@ -6,7 +6,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { rootid } from '../dist/index.js';
 
-const ids = rootid('rootid1.ue9jy5b.ax09gbw');
+const ids = rootid({ prime: '67484402039', root: '63782339382' });
 const COUNT = 600;
 
 const C = { surface: '#12161d', panel: '#1a202a', grid: '#262d38', text: '#eef1f5', dim: '#9aa4b2', mark: '#338ced' };
@@ -19,25 +19,26 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const text = (x, y, s, { size = 16, fill = C.text, weight = 400, anchor = 'start', font = SANS } = {}) =>
   `<text x="${x}" y="${y}" font-family="${font}" font-size="${size}" font-weight="${weight}" fill="${fill}" text-anchor="${anchor}">${esc(s)}</text>`;
 
-// An ID read back as a number, as a share of the highest ID of the config.
-const share = (id) => {
-  let value = 0n;
-  for (const char of id) value = value * 64n + BigInt(ids.alphabet.indexOf(char));
-  return Number(value) / Number(ids.capacity + 2n);
-};
+// An output as a share of the highest output of the config.
+const share = (counter) => Number(ids.convert(counter)) / Number(ids.prime);
 
 let body =
-  text(40, 52, 'Counters in, scattered IDs out', { size: 26, weight: 700 }) +
-  text(40, 80, `The first ${COUNT} counters of one config. No ID repeats, and each one leads back to its counter.`, {
-    size: 16,
-    fill: C.dim,
-  });
+  text(40, 52, 'Counters in, scattered outputs out', { size: 26, weight: 700 }) +
+  text(
+    40,
+    80,
+    `The first ${COUNT} counters of one config. No output repeats before all ${Math.round(Number(ids.capacity) / 1e9)} billion are used.`,
+    {
+      size: 16,
+      fill: C.dim,
+    }
+  );
 
 // the list
 const listX = 40;
 body += `<rect x="${listX}" y="112" width="250" height="${H - 152}" rx="12" fill="${C.panel}"/>`;
 body += text(listX + 24, 146, 'counter', { size: 13, fill: C.dim });
-body += text(listX + 226, 146, 'ID', { size: 13, fill: C.dim, anchor: 'end' });
+body += text(listX + 226, 146, 'as text', { size: 13, fill: C.dim, anchor: 'end' });
 for (let row = 0; row < 10; row += 1) {
   const y = 180 + row * 30;
   body += text(listX + 24, y, row + 1, { size: 17, font: MONO, fill: C.dim });
@@ -62,14 +63,14 @@ body += text((plot.left + plot.right) / 2, plot.bottom + 54, 'counter', { size: 
 body += text(
   plot.left,
   plot.top - 16,
-  'each dot is one ID, placed by its value between the lowest and the highest ID of the config',
+  'each dot is one output, placed by its value between the lowest and the highest one',
   { size: 14, fill: C.dim }
 );
 for (let counter = 1; counter <= COUNT; counter += 1) {
-  body += `<circle cx="${X(counter).toFixed(1)}" cy="${Y(share(ids.encode(counter))).toFixed(1)}" r="2.6" fill="${C.mark}"/>`;
+  body += `<circle cx="${X(counter).toFixed(1)}" cy="${Y(share(counter)).toFixed(1)}" r="2.6" fill="${C.mark}"/>`;
 }
 
-const title = `The first ${COUNT} counters of a rootid config and their IDs: the IDs are scattered over the whole range.`;
+const title = `The first ${COUNT} counters of a rootid config and their outputs: the outputs are scattered over the whole range.`;
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(title)}">
 <title>${esc(title)}</title>
 <rect width="${W}" height="${H}" rx="18" fill="${C.surface}"/>
