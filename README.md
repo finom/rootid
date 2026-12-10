@@ -83,7 +83,7 @@ rootid({ prime: 1019n, root: 2n });
 
 ## How secret it is
 
-Uncrackable while the prime and the root are private and nobody holds a run of IDs made one after another.
+Uncrackable while the prime and the root are private and nobody knows the counters behind several IDs.
 
 With about six such IDs the two numbers can be worked out. Even then the attacker learns only the count, which plain `invoice/1041` links show anyway.
 
