@@ -28,6 +28,17 @@ test('a stored config keeps giving the same outputs', () => {
   assert.equal(rootid({ prime: 67484402039n, root: 63782339382n }).encode(3), 'JyWP58');
 });
 
+test('the order example of the README', () => {
+  const ids = rootid({ prime: '16121783', root: '13636361' });
+  assert.equal(ids.length, 4);
+  assert.equal(ids.capacity, 16121781n);
+  assert.deepEqual(
+    [1, 2, 3].map((counter) => ids.encode(counter)),
+    ['NBRy', '7OXc', '3uL4']
+  );
+  assert.ok(ids.capacity > 10_000_000n);
+});
+
 test('a config with its own alphabet carries the alphabet', () => {
   const ids = rootid({ prime: '837606347', root: '77388764', alphabet: BASE62 });
   assert.equal(ids.alphabet, BASE62);

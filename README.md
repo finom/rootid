@@ -10,7 +10,18 @@ ids.encode(2); // 'TG1KuI'
 ids.encode(3); // 'JyWP58'
 ```
 
-Use it when you want IDs that are short, unique and do not show the counter behind them, as in `thing/5USNA4`. Store the ID next to the row.
+Use it when you want IDs that are short, unique and do not show the counter behind them. Store the ID next to the row.
+
+**Where it comes from.** A product I once worked on had links like `order/1`, `order/2`. The client did not want anyone to see how many orders there were. This method hid the order number and kept the link shorter than a UUID. The size was picked from the business: the client expected about 10 million orders at most, and 4 characters hold 14 million.
+
+```ts
+const ids = rootid({ prime: '16121783', root: '13636361' }); // from createConfig({ length: 4 })
+
+ids.encode(1); // 'NBRy'  ->  order/NBRy
+ids.encode(2); // '7OXc'  ->  order/7OXc
+ids.encode(3); // '3uL4'  ->  order/3uL4
+ids.capacity; // 16121781n: room for every order the business will ever have
+```
 
 ![The first 600 counters of a config and their outputs, scattered over the whole range](images/scatter.svg)
 
@@ -43,6 +54,13 @@ ids.convert(1000000); // 15944363040n, the same output as a number
 ```
 
 The same numbers and the same counter always give the same output.
+
+The two numbers can be strings or bigints. Strings fit environment variables and JSON:
+
+```ts
+rootid({ prime: process.env.ROOTID_PRIME, root: process.env.ROOTID_ROOT }); // strings
+rootid({ prime: 1019n, root: 2n }); // bigints
+```
 
 ## Compared with a UUID
 
