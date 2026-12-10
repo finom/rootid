@@ -12,18 +12,20 @@ ids.encode(3); // 'JyWP58'
 
 Use it when you want IDs that are short, unique and do not show the counter behind them. Store the ID next to the row.
 
-**Where it comes from.** A product I once worked on had links like `order/1`, `order/2`. The client did not want anyone to see how many orders there were. This method hid the order number and kept the link shorter than a UUID. The size was picked from the business: the client expected about 10 million orders at most, and 4 characters hold 14 million.
+## A real case
+
+A product I once worked on had links like `order/1`, `order/2`. The client did not want anyone to see how many orders there were. This method hid the order number and kept the link shorter than a UUID. The size was picked from the business: the client expected about 10 million orders at most, and 4 characters hold 16 million.
+
+![Three orders numbered by a counter, by a UUID and by rootid; rootid hides the count in 4 characters](images/orders.svg)
 
 ```ts
 const ids = rootid({ prime: '16121783', root: '13636361' }); // from createConfig({ length: 4 })
 
-ids.encode(1); // 'NBRy'  ->  order/NBRy
-ids.encode(2); // '7OXc'  ->  order/7OXc
-ids.encode(3); // '3uL4'  ->  order/3uL4
+ids.encode(1041); // 'Vzg4'  ->  order/Vzg4
+ids.encode(1042); // 'ipZC'  ->  order/ipZC
+ids.encode(1043); // 'a1vu'  ->  order/a1vu
 ids.capacity; // 16121781n: room for every order the business will ever have
 ```
-
-![The first 600 counters of a config and their outputs, scattered over the whole range](images/scatter.svg)
 
 ## Install
 
@@ -164,6 +166,8 @@ g^(n + 1) mod p
 ```
 
 where `p` is a prime and `g` is a primitive root of `p`: a number whose powers go through every value from 1 to `p - 1` once before they repeat. That is why two counters never share an output.
+
+![The first 600 counters of a config and their outputs, scattered over the whole range](images/scatter.svg)
 
 Finding a primitive root is the hard part. No formula gives one, and testing a candidate needs the prime factors of `p - 1`. rootid uses only strong primes, where `p = 2q + 1` and `q` is a prime too. The factors of `p - 1` are then 2 and `q`, and the test is one line: `g^q mod p` must be `p - 1`.
 

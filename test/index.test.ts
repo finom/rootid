@@ -33,8 +33,8 @@ test('the order example of the README', () => {
   assert.equal(ids.length, 4);
   assert.equal(ids.capacity, 16121781n);
   assert.deepEqual(
-    [1, 2, 3].map((counter) => ids.encode(counter)),
-    ['NBRy', '7OXc', '3uL4']
+    [1041, 1042, 1043].map((counter) => ids.encode(counter)),
+    ['Vzg4', 'ipZC', 'a1vu']
   );
   assert.ok(ids.capacity > 10_000_000n);
 });

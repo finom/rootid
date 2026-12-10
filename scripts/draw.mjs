@@ -80,3 +80,68 @@ ${body}
 mkdirSync(new URL('../images/', import.meta.url), { recursive: true });
 writeFileSync(new URL('../images/scatter.svg', import.meta.url), svg);
 console.log('images/scatter.svg');
+
+// ---------- the order example ----------
+{
+  const orders = rootid({ prime: '16121783', root: '13636361' });
+  const numbers = [1041, 1042, 1043];
+  const HEIGHT = 500;
+  const EXPECTED = 10_000_000;
+  const millions = (n) => `${Math.floor(Number(n) / 1e6)} million`;
+  const band = (y, label, links, note, accent) =>
+    `<rect x="40" y="${y}" width="${W - 80}" height="84" rx="12" fill="${C.panel}"/>` +
+    (accent ? `<rect x="40" y="${y}" width="5" height="84" rx="2.5" fill="${C.mark}"/>` : '') +
+    text(68, y + 36, label, { size: 18, weight: 700 }) +
+    text(68, y + 60, note, { size: 14, fill: C.dim }) +
+    links
+      .map((link, index) =>
+        text(W - 68 - (links.length - 1 - index) * 190, y + 49, link, { size: 18, font: MONO, anchor: 'end' })
+      )
+      .join('');
+
+  let picture =
+    text(40, 52, 'The same three orders, three ways to number them', { size: 26, weight: 700 }) +
+    text(40, 80, 'A shop that expects about 10 million orders in its lifetime.', { size: 16, fill: C.dim }) +
+    band(
+      112,
+      'A counter',
+      numbers.map((n) => `order/${n}`),
+      'short, but anyone sees the count and the next link',
+      false
+    ) +
+    band(208, 'A UUID', ['order/7c9e6679-7425-40de-944b-e07fc1f90ae7'], 'hides the count, 36 characters', false) +
+    band(
+      304,
+      'rootid',
+      numbers.map((n) => `order/${orders.encode(n)}`),
+      'hides the count, 4 characters',
+      true
+    );
+
+  // how much of the 4-character range the business will use
+  const bar = { x: 40, y: 432, width: W - 80, height: 14 };
+  const used = (EXPECTED / Number(orders.capacity)) * bar.width;
+  picture +=
+    text(
+      40,
+      420,
+      `4 characters hold ${millions(orders.capacity)} orders. The 10 million the shop expects fit with room to spare.`,
+      { size: 15 }
+    ) +
+    `<rect x="${bar.x}" y="${bar.y}" width="${bar.width}" height="${bar.height}" rx="4" fill="${C.panel}"/>` +
+    `<rect x="${bar.x}" y="${bar.y}" width="${used.toFixed(1)}" height="${bar.height}" rx="4" fill="${C.mark}"/>` +
+    text(bar.x + used, bar.y + 34, '10 million', { size: 13, fill: C.dim, anchor: 'end' }) +
+    text(bar.x + bar.width, bar.y + 34, millions(orders.capacity), { size: 13, fill: C.dim, anchor: 'end' });
+
+  const label = `Three orders numbered by a counter, by a UUID and by rootid. rootid hides the count in 4 characters, and 4 characters hold ${millions(orders.capacity)} orders.`;
+  writeFileSync(
+    new URL('../images/orders.svg', import.meta.url),
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${HEIGHT}" width="${W}" height="${HEIGHT}" role="img" aria-label="${esc(label)}">
+<title>${esc(label)}</title>
+<rect width="${W}" height="${HEIGHT}" rx="18" fill="${C.surface}"/>
+${picture}
+</svg>
+`
+  );
+  console.log('images/orders.svg');
+}
