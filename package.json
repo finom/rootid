@@ -1,7 +1,7 @@
 {
   "name": "rootid",
   "version": "0.1.0",
-  "description": "A number in, a pseudo-random number out, never the same one twice. Short random-looking IDs from a counter.",
+  "description": "Short non-repeating IDs that look random.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
