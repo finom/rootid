@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/finom/rootid/actions/workflows/ci.yml/badge.svg)](https://github.com/finom/rootid/actions/workflows/ci.yml) [![npm version](https://img.shields.io/npm/v/rootid.svg?color=brightgreen)](https://www.npmjs.com/package/rootid) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/finom/rootid/badge)](https://scorecard.dev/viewer/?uri=github.com/finom/rootid)
 
-A number goes in, another number comes out, and no two inputs give the same output.
+A number goes in, a pseudo-random number comes out, and no two inputs give the same output.
 
 ```ts
 ids.encode(1); // '5USNA4'
@@ -89,9 +89,11 @@ rootid({ prime: 1019n, root: 2n }); // bigints
 
 ## How secret it is
 
-Choose the prime and the root well, keep them secret, and an output says nothing about its counter. `createConfig` does the choosing.
+rootid is uncrackable while two things hold: the prime and the root are private, and the attacker does not know the sequence, meaning which inputs stand behind the outputs he sees. Then nobody can tell the input from an output, at any size. An output fits countless combinations of prime, root and input, and there is nothing to check a guess against.
 
-It breaks in one way. Someone who collects about six IDs made one after another can compute the prime and the root from them. With the two numbers he finds small counters by trying 1, 2, 3... and predicts the next IDs. A longer ID does not stop this. [test/limits.test.ts](test/limits.test.ts) shows the attack, and shows that IDs that are not neighbours give nothing away.
+The sequence is the weak spot. Someone who has about six IDs made one after another can compute the prime and the root from them. Then he finds small counters by trying 1, 2, 3... and predicts the next IDs. A longer ID does not stop this. And a customer can make such a sequence himself, by placing six orders in a row.
+
+[test/limits.test.ts](test/limits.test.ts) runs this attack, and shows that IDs that are not neighbours give nothing away.
 
 So rootid fits order numbers, short links and public record IDs. For passwords, tokens and anything that grants access, use random bytes.
 

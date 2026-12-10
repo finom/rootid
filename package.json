@@ -1,7 +1,7 @@
 {
   "name": "rootid",
   "version": "0.0.0",
-  "description": "A number in, another number out, never the same one twice. Short random-looking IDs from a counter; as hard to reverse as the prime is big.",
+  "description": "A number in, a pseudo-random number out, never the same one twice. Short random-looking IDs from a counter.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -34,6 +34,7 @@
     "id",
     "short-id",
     "unique-id",
+    "pseudo-random",
     "url-shortener",
     "permutation",
     "primitive-root",
