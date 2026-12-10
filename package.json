@@ -1,0 +1,64 @@
+{
+  "name": "rootid",
+  "version": "0.0.0",
+  "description": "Turn 1, 2, 3... into short random-looking IDs that never repeat. Reversible, zero dependencies.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "prepare": "tsc",
+    "typecheck": "tsc -p test",
+    "lint": "biome check",
+    "lint:fix": "biome check --write",
+    "test": "npm run build && npm run typecheck && npm run lint && node --test",
+    "draw": "npm run build && node scripts/draw.mjs",
+    "patch": "node scripts/next-section.mjs patch && npm test && npm version patch",
+    "minor": "node scripts/next-section.mjs minor && npm test && npm version minor",
+    "postversion": "git push && git push --tags",
+    "prepublishOnly": "node -e \"if (!process.env.CI) throw new Error('Publish from CI: run npm run patch, the tag push publishes')\""
+  },
+  "keywords": [
+    "id",
+    "short-id",
+    "unique-id",
+    "url-shortener",
+    "obfuscation",
+    "permutation",
+    "primitive-root",
+    "discrete-logarithm",
+    "hashids",
+    "sqids"
+  ],
+  "author": "Andrey Gubanov",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/finom/rootid.git"
+  },
+  "homepage": "https://github.com/finom/rootid#readme",
+  "bugs": {
+    "url": "https://github.com/finom/rootid/issues"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.10",
+    "@types/node": "^26.6.11",
+    "fast-check": "^4.11.0",
+    "typescript": "^7.0.2"
+  }
+}
