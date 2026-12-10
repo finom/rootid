@@ -95,7 +95,9 @@ g^(n + 1) mod p
 
 written in the alphabet. The powers of a primitive root go through every number from 1 to `p - 1` once before they repeat, and that is why two counters never share an ID.
 
-Going back from an ID to its counter is the discrete logarithm problem, the one that public-key cryptography relies on being hard. Here it has to be easy, so `createConfig` picks a prime of the weak kind on purpose: one where `p - 1` is a product of small primes. My [thesis](https://github.com/finom/discrete-log-thesis) is about why such primes break cryptography. rootid uses the same weakness as a feature.
+`decode` has to undo that: find `n` from the ID. This is the discrete logarithm problem. For most primes it is far too slow, and public-key cryptography counts on that.
+
+rootid needs the opposite, a `decode` that takes microseconds. So `createConfig` does not take just any prime. It builds one where `p - 1` is a product of small primes, and for such a prime the problem is easy. My [thesis](https://github.com/finom/discrete-log-thesis) shows why a prime like that is a disaster in cryptography. Here the same property is what makes `decode` fast.
 
 ## License
 
